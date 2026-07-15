@@ -1,0 +1,70 @@
+{
+  "expo": {
+    "name": "Yuktha Wellness",
+    "slug": "yuktha-wellness-native",
+    "version": "1.0.0",
+    "scheme": "yuktha",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.yuktha.health",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Yuktha uses your camera to analyze meal photos.",
+        "NSMicrophoneUsageDescription": "Yuktha uses your microphone for video consultations.",
+        "NSHealthShareUsageDescription": "Yuktha reads HealthKit metrics to personalize your health journey.",
+        "NSHealthUpdateUsageDescription": "Yuktha may write permitted wellness data to HealthKit when enabled."
+      }
+    },
+    "android": {
+      "package": "com.yuktha.health",
+      "versionCode": 1,
+      "permissions": [
+        "CAMERA",
+        "RECORD_AUDIO",
+        "POST_NOTIFICATIONS",
+        "android.permission.health.READ_STEPS",
+        "android.permission.health.READ_HEART_RATE",
+        "android.permission.health.READ_RESTING_HEART_RATE",
+        "android.permission.health.READ_SLEEP",
+        "android.permission.health.READ_WEIGHT",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+        "android.permission.health.READ_BLOOD_GLUCOSE",
+        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-notifications",
+        { "defaultChannel": "health-insights", "color": "#9B2335" }
+      ],
+      [
+        "@kingstinct/react-native-healthkit",
+        {
+          "NSHealthShareUsageDescription": "Yuktha reads your selected Apple Health metrics to provide personalized wellness insights.",
+          "NSHealthUpdateUsageDescription": "Yuktha only writes health data when you explicitly enable it.",
+          "background": true
+        }
+      ],
+      "react-native-health-connect",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Yuktha to capture meal photos"
+        }
+      ],
+      "expo-background-task"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    }
+  }
+}
