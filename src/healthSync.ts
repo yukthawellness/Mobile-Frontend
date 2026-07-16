@@ -88,7 +88,11 @@ export async function syncHealthData() {
   const metrics = Platform.OS === "ios" ? await readAppleHealth(start.toISOString(), end.toISOString()) : await readHealthConnect(start.toISOString(), end.toISOString());
   if (!Object.values(metrics).some(value => value !== undefined)) return { skipped: true, reason: "no_health_data" };
   const result = await api.post<any>("/devices/health/sync", { source: Platform.OS === "ios" ? "apple_health" : "health_connect", capturedAt: end.toISOString(), windowStart: start.toISOString(), windowEnd: end.toISOString(), metrics });
-  await api.post("/ai/personalized-guidance", {}).catch(error => console.warn("Personalized guidance refresh failed", error));
+  const capabilities = await api.get<any>("/ai/capabilities").catch(() => null);
+  if (capabilities?.periodicVitalAnalysis) {
+    await api.post("/ai/personalized-guidance", { refresh: true }).catch(error => console.warn("Personalized guidance refresh failed", error));
+    await api.get("/ai/insight").catch(error => console.warn("Smart insight refresh failed", error));
+  }
   return result;
 }
 

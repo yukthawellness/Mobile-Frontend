@@ -18,14 +18,29 @@ export function HomeScreen({ navigation }: any) {
   const [health, setHealth] = useState<any>(null);
   const [guidance, setGuidance] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
+  const [aiCapabilities, setAiCapabilities] = useState<any>(null);
   const [recommendedPrograms, setRecommendedPrograms] = useState<any[]>([]);
   const [recommendedProducts, setRecommendedProducts] = useState<any[]>([]);
   const [dashboardAdherence, setDashboardAdherence] = useState<any>(null);
   const [nextAppointment, setNextAppointment] = useState<any>(null);
   const loadHealth = () => api.get<any>("/devices/health/summary").then(setHealth).catch(() => undefined);
   const loadGuidance = () => api.post<any>("/ai/personalized-guidance", { programKey: "pcos" }).then(setGuidance).catch(() => undefined);
-  useEffect(() => { api.get<any>("/ai/insight?programKey=pcos").then(setInsight).catch(() => setInsight(localInsight("pcos"))); api.get<any[]>("/subscriptions").then(rows => setSubscription(rows.find(row => ["active", "pending"].includes(row.status)) || null)).catch(() => undefined); api.get<any[]>("/programs").then(rows => setRecommendedPrograms(rows.filter(row => row.status === "active").slice(0, 2))).catch(() => undefined); api.get<any[]>("/store/products").then(rows => setRecommendedProducts(rows.slice(0, 2))).catch(() => undefined); api.get<any>("/tracking/reminders/adherence").then(setDashboardAdherence).catch(() => undefined); api.get<any[]>("/telehealth/appointments").then(rows => setNextAppointment(rows.find(row => ["booked", "confirmed"].includes(row.status)) || null)).catch(() => undefined); void loadHealth(); void loadGuidance(); }, []);
-  const refresh = async () => { setRefreshing(true); try { await syncHealthData(); await Promise.all([loadHealth(), loadGuidance()]); } finally { setRefreshing(false); } };
+  const loadInsight = () => api.get<any>("/ai/insight?programKey=pcos").then(setInsight).catch(() => setInsight(localInsight("pcos")));
+  useEffect(() => {
+    api.get<any[]>("/subscriptions").then(rows => {
+      const active = rows.find(row => row.status === "active" && (!row.currentPeriodEnd || new Date(row.currentPeriodEnd) > new Date())) || null;
+      setSubscription(active);
+      if (active) void loadGuidance();
+    }).catch(() => undefined);
+    api.get<any>("/ai/capabilities").then(setAiCapabilities).catch(() => undefined);
+    void loadInsight();
+    api.get<any[]>("/programs").then(rows => setRecommendedPrograms(rows.filter(row => row.status === "active").slice(0, 2))).catch(() => undefined);
+    api.get<any[]>("/store/products").then(rows => setRecommendedProducts(rows.slice(0, 2))).catch(() => undefined);
+    api.get<any>("/tracking/reminders/adherence").then(setDashboardAdherence).catch(() => undefined);
+    api.get<any[]>("/telehealth/appointments").then(rows => setNextAppointment(rows.find(row => ["booked", "confirmed"].includes(row.status)) || null)).catch(() => undefined);
+    void loadHealth();
+  }, []);
+  const refresh = async () => { setRefreshing(true); try { await syncHealthData(); await Promise.all([loadHealth(), loadInsight(), ...(subscription ? [loadGuidance()] : [])]); } finally { setRefreshing(false); } };
   const metrics = health?.metrics || {};
   const status = health?.analysis?.status || "waiting";
   const score = status === "urgent" ? 35 : status === "attention" ? 60 : status === "stable" ? 85 : 74;
@@ -47,6 +62,7 @@ export function HomeScreen({ navigation }: any) {
     <GlassCard contentStyle={s.row}><View style={s.healthCopy}><Muted>CONNECTED HEALTH STATUS</Muted><Text style={s.score}>{score} / 100</Text><Text style={s.good}>{status === "waiting" ? "Connect Apple Health or Health Connect" : status === "stable" ? "No threshold alerts in the latest sync" : "Review your latest health notification"}</Text></View><View style={s.ring}><Text style={s.ringText}>{score}</Text></View></GlassCard>
     <View style={s.grid}>{stats.map(({ icon: Icon, ...x }) => <Card key={x.label} style={s.stat}><Icon size={16} color={colors.rose} /><Muted>{x.label}</Muted><Text style={s.statValue}>{x.value}</Text><Text style={s.date}>{x.sub}</Text></Card>)}</View>
     <GlassCard><View style={s.iconTitle}><Sparkles color={colors.gold} size={18} /><Text style={s.cardTitle}>Tip of the day</Text></View><Muted>{insight.nextActions?.[0] || insight.recommendation}</Muted></GlassCard>
+    <Card><Text style={s.cardTitle}>{aiCapabilities?.active ? "Smart AI features active" : "Unlock smart AI analytics"}</Text><Muted>{aiCapabilities?.active ? "Assessment reports, meal analysis, lifestyle advice, dashboard intelligence and periodic vital insights are enabled." : "Activate a subscription to enable OpenAI-powered personalized features."}</Muted></Card>
     <Pressable onPress={() => navigation.navigate("ProgramDashboard", { programKey })}><Card><Text style={s.cardTitle}>{programNames[programKey] || "Your Wellness Program"}</Text><Muted>{subscription ? `${subscription.planLabel} - ${subscription.status}` : "Complete an assessment and choose a plan to personalize your journey."}</Muted><View style={s.progress}><View style={[s.progressFill, { width: subscription ? "12%" : "4%" }]} /></View><Text style={s.date}>{subscription?.currentPeriodEnd ? `Current period ends ${new Date(subscription.currentPeriodEnd).toLocaleDateString()}` : "Start your personalized plan"}</Text></Card></Pressable>
     <Pressable onPress={() => navigation.navigate("AIAssistant", { programKey: "pcos" })}><GlassCard><View style={s.iconTitle}><Sparkles color={colors.gold} /><Text style={s.cardTitle}>AI health insight</Text></View><Muted>{insight.recommendation}</Muted></GlassCard></Pressable>
     {guidance ? <GlassCard><View style={s.iconTitle}><ClipboardList color={colors.primary} /><Text style={s.cardTitle}>Today&apos;s personalized plan</Text></View><Muted>{guidance.summary}</Muted><Text style={s.guidanceTitle}>Meal idea</Text><Muted>{guidance.mealPlan?.breakfast?.[0] || "Open your plan for meal guidance."}</Muted><Text style={s.guidanceTitle}>Activity</Text><Muted>{guidance.activityPlan?.[0] ? `${guidance.activityPlan[0].title} · ${guidance.activityPlan[0].durationMinutes} min · ${guidance.activityPlan[0].intensity}` : "Activity guidance will appear after health sync."}</Muted><Text style={s.disclaimer}>{guidance.disclaimer}</Text></GlassCard> : null}
