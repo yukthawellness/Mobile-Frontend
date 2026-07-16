@@ -31,7 +31,7 @@ export function ExpertsScreen({ navigation }: NavProps) {
 
 export function AIAssistantScreen({ navigation, route }: NavProps) {
   const programKey = String(route?.params?.programKey || "wellness");
-  const [messages, setMessages] = useState([{ role: "ai", text: "Hi, I am Yuktha AI. Ask me about meals, exercise, sleep, symptoms, reports, or your current health score." }]);
+  const [messages, setMessages] = useState<Array<{ role: "ai" | "user"; text: string; provider?: string; model?: string; reported?: boolean }>>([{ role: "ai", text: "Hi, I am Yuktha AI. Ask me about meals, exercise, sleep, symptoms, reports, or your current health score.", provider: "local", model: "welcome" }]);
   const [input, setInput] = useState("");
   const send = async () => {
     if (!input.trim()) return;
@@ -39,13 +39,38 @@ export function AIAssistantScreen({ navigation, route }: NavProps) {
     setMessages(v => [...v, { role: "user", text: question }]);
     setInput("");
     try {
-      const reply = await api.post<{ text: string }>("/ai/chat", { message: question, programKey });
-      setMessages(v => [...v, { role: "ai", text: reply.text }]);
+      const reply = await api.post<{ text: string; provider?: string; model?: string }>("/ai/chat", { message: question, programKey });
+      setMessages(v => [...v, { role: "ai", text: reply.text, provider: reply.provider, model: reply.model }]);
     } catch {
-      setMessages(v => [...v, { role: "ai", text: localChat(question, programKey) }]);
+      setMessages(v => [...v, { role: "ai", text: localChat(question, programKey), provider: "local", model: "offline-fallback" }]);
     }
   };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={s.content}><Back navigation={navigation} title="AI Assistant" /><FlatList data={messages} keyExtractor={(_, i) => String(i)} style={{ flex: 1 }} renderItem={({ item }) => <View style={[s.bubble, item.role === "user" && s.userBubble]}><Text style={s.white}>{item.text}</Text></View>} /><View style={s.inputRow}><Field value={input} onChangeText={setInput} placeholder="Ask Yuktha..." style={{ flex: 1 }} /><Pressable onPress={send} style={s.iconBtn}><Send color="white" size={18} /></Pressable></View></View></SafeAreaView></Screen>;
+  const report = (index: number) => {
+    const item = messages[index];
+    const userMessage = [...messages.slice(0, index)].reverse().find(message => message.role === "user")?.text;
+    Alert.alert("Report AI response", "Why are you reporting this response?", [
+      { text: "Cancel", style: "cancel" },
+      ...([
+        ["Unsafe advice", "unsafe"],
+        ["Incorrect", "incorrect"],
+        ["Offensive", "offensive"],
+        ["Privacy concern", "privacy"],
+        ["Other", "other"]
+      ] as const).map(([text, reason]) => ({
+        text,
+        onPress: async () => {
+          try {
+            await api.post("/ai/feedback", { surface: "chat", reason, responseText: item.text, userMessage, provider: item.provider, model: item.model });
+            setMessages(value => value.map((message, messageIndex) => messageIndex === index ? { ...message, reported: true } : message));
+            Alert.alert("Report received", "Thank you. The response has been queued for safety review.");
+          } catch (error) {
+            Alert.alert("Could not send report", (error as Error).message);
+          }
+        }
+      }))
+    ]);
+  };
+  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={s.content}><Back navigation={navigation} title="AI Assistant" /><FlatList data={messages} keyExtractor={(_, i) => String(i)} style={{ flex: 1 }} renderItem={({ item, index }) => <View><View style={[s.bubble, item.role === "user" && s.userBubble]}><Text style={s.white}>{item.text}</Text></View>{item.role === "ai" && item.model !== "welcome" ? <Pressable disabled={item.reported} onPress={() => report(index)}><Muted>{item.reported ? "Reported for review" : "Report this AI response"}</Muted></Pressable> : null}</View>} /><View style={s.inputRow}><Field value={input} onChangeText={setInput} placeholder="Ask Yuktha..." style={{ flex: 1 }} /><Pressable onPress={send} style={s.iconBtn}><Send color="white" size={18} /></Pressable></View></View></SafeAreaView></Screen>;
 }
 
 export function UtilityScreen({ navigation, route }: NavProps) {
