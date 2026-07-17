@@ -78,7 +78,15 @@
           "cameraPermission": "Allow Yuktha to capture meal photos"
         }
       ],
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ]
     ],
     "web": {
       "bundler": "metro",
