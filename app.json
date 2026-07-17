@@ -1,6 +1,7 @@
 {
   "expo": {
     "name": "Yuktha Wellness",
+    "owner": "yukthawellness",
     "slug": "yuktha-wellness-native",
     "version": "1.0.0",
     "scheme": "yuktha",
@@ -43,7 +44,9 @@
         "android.permission.health.READ_WEIGHT",
         "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
         "android.permission.health.READ_BLOOD_GLUCOSE",
-        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
+        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ],
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -54,7 +57,11 @@
       "expo-secure-store",
       [
         "expo-notifications",
-        { "defaultChannel": "health-insights", "color": "#9B2335", "icon": "./assets/notification-icon.png" }
+        {
+          "defaultChannel": "health-insights",
+          "color": "#9B2335",
+          "icon": "./assets/notification-icon.png"
+        }
       ],
       [
         "@kingstinct/react-native-healthkit",
@@ -77,9 +84,14 @@
       "bundler": "metro",
       "output": "single"
     },
-    "assetBundlePatterns": ["assets/**/*"],
+    "assetBundlePatterns": [
+      "assets/**/*"
+    ],
     "extra": {
-      "releaseChannel": "production"
+      "releaseChannel": "production",
+      "eas": {
+        "projectId": "420026fc-d2fc-4e2e-b485-a9a5d9fcc66a"
+      }
     }
   }
 }
