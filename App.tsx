@@ -1,6 +1,7 @@
 import "react-native-gesture-handler";
 import React, { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "./src/auth";
 import { AppNavigator } from "./src/navigation/AppNavigator";
 import { startForegroundHealthSync } from "./src/healthSync";
@@ -23,5 +24,5 @@ function NativeServices() {
 }
 
 export default function App() {
-  return <AuthProvider><StatusBar style="dark" /><NativeServices /></AuthProvider>;
+  return <SafeAreaProvider><AuthProvider><StatusBar style="dark" /><NativeServices /></AuthProvider></SafeAreaProvider>;
 }

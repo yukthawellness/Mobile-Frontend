@@ -2,11 +2,13 @@ import { secureStorage } from "./secureStorage";
 
 const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 const API_URL = process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? "http://10.0.2.2:4000/api/v1" : "");
-if (!API_URL && !DEMO_MODE) throw new Error("EXPO_PUBLIC_API_URL is required for production builds.");
 console.log("[API] Initialized with API_URL:", API_URL);
 type Envelope<T> = { success: boolean; data: T; error?: { code: string; message: string } };
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+  if (!API_URL && !DEMO_MODE) {
+    throw new Error("The app server is not configured. Please install a build with EXPO_PUBLIC_API_URL set.");
+  }
   const offlineDemo = DEMO_MODE && !process.env.EXPO_PUBLIC_API_URL;
   if (offlineDemo) {
     if ((init.method || "GET") === "GET") throw new Error("Using seeded Yuktha demo data");
