@@ -29,6 +29,8 @@ Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL` for the backend:
 
 Set `EXPO_PUBLIC_EAS_PROJECT_ID` to the UUID from the Expo/EAS project. Push delivery also requires APNs credentials for iOS and an FCM V1 service account for Android in the EAS project.
 
+Preview/development builds permit cleartext traffic for emulator and LAN testing. Production builds require HTTPS and disable Android cleartext traffic. Set the optional public `EXPO_PUBLIC_SENTRY_DSN` to enable crash reporting; never place a Sentry auth token or any server secret in an `EXPO_PUBLIC_*` variable.
+
 ## Native health synchronization
 
 - The user enables Apple Health or Health Connect from Profile → Device Connections.
@@ -54,6 +56,7 @@ Never put `OPENAI_API_KEY` in an `EXPO_PUBLIC_` variable or the mobile app. Open
 ## Verification
 
 ```powershell
-npm.cmd run typecheck
+npm.cmd run verify
+npx.cmd expo-doctor
 npm.cmd run export:web
 ```

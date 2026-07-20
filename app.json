@@ -44,9 +44,7 @@
         "android.permission.health.READ_WEIGHT",
         "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
         "android.permission.health.READ_BLOOD_GLUCOSE",
-        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND",
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
       ],
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
@@ -83,8 +81,7 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 26,
-            "usesCleartextTraffic": true
+            "minSdkVersion": 26
           }
         }
       ]

@@ -1,0 +1,13 @@
+name: Labeled Android preview
+
+on:
+  pull_request_labeled:
+    labels: [eas-preview]
+
+jobs:
+  build_preview:
+    name: Build installable Android preview
+    type: build
+    params:
+      platform: android
+      profile: preview
