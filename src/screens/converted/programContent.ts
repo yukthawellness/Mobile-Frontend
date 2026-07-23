@@ -1,12 +1,77 @@
 import { colors } from "../../theme";
 
-export const programCopy: Record<string, { title: string; tone: string; metrics: [string, string, string][]; actions: string[] }> = {
-  pcos: { title: "PCOS Reversal", tone: colors.primary, metrics: [["Cycle Day", "14", "of 28"], ["LH:FSH", "2.8", "elevated"], ["Insulin", "18", "uU/mL"], ["Vitamin D", "22", "ng/mL"]], actions: ["Low-GI breakfast", "Spearmint tea", "Strength training", "Cycle symptom log"] },
-  metabolic: { title: "Metabolic Reset", tone: colors.gold, metrics: [["Weight", "79.4", "kg"], ["BMI", "28.1", "improving"], ["Visceral Fat", "9", "level"], ["Metabolic Age", "42", "yrs"]], actions: ["Warm water morning", "Protein first meals", "Post-lunch walk", "Sleep by 10 PM"] },
-  diabetes: { title: "Diabetes Care", tone: colors.primary, metrics: [["HbA1c", "6.2", "%"], ["Fasting", "118", "mg/dL"], ["Avg CGM", "132", "mg/dL"], ["In Range", "68", "%"]], actions: ["12-min post meal walk", "Carb pairing", "CGM review", "Hydration check"] },
-  autoimmune: { title: "Autoimmune Support", tone: colors.green, metrics: [["hsCRP", "4.8", "mg/L"], ["Vitamin D", "18", "ng/mL"], ["ESR", "28", "mm/hr"], ["Recovery", "68", "%"]], actions: ["Anti-inflammatory meals", "Digital detox", "Flare notes", "Breathwork"] },
-  beauty: { title: "Radiance Profile", tone: colors.gold, metrics: [["Skin Age", "27", "yrs"], ["Hydration", "62", "%"], ["Luminosity", "78", "/100"], ["Barrier", "Good", "stable"]], actions: ["Vitamin C AM", "Ceramide PM", "Gua sha", "Hydration goal"] },
-  wellness: { title: "Wellness Dashboard", tone: colors.primary, metrics: [["Score", "71", "/100"], ["Hormonal", "68", "focus"], ["Metabolic", "74", "good"], ["Mental", "79", "good"]], actions: ["Morning ritual", "Supplement stack", "Post-lunch walk", "Protein dinner"] }
+export type ProgramExperience = {
+  title: string;
+  tone: string;
+  focus: string;
+  today: string[];
+  trackers: string[];
+  labs: string[];
+  milestones: [string, string][];
+  safety: string;
+};
+
+export const programCopy: Record<string, ProgramExperience> = {
+  pcos: {
+    title: "PCOS Health",
+    tone: "#A43D65",
+    focus: "Cycle, hormonal, metabolic and fertility-aware wellness",
+    today: ["Log cycle or symptoms", "Choose a protein- and fibre-rich meal", "Complete gentle movement or strength training"],
+    trackers: ["Cycle & period log", "Acne, cravings & hair changes", "Mood, sleep & energy", "Weight & waist trend"],
+    labs: ["HbA1c & fasting insulin", "Thyroid profile", "Testosterone & DHEA-S", "Vitamin D & B12"],
+    milestones: [["1 month", "Establish cycle, symptom, nutrition and sleep baselines."], ["3 months", "Review trends and refine nutrition, activity and clinical priorities."], ["6 months", "Reassess symptoms, sustainable habits and clinician-recommended tests."]],
+    safety: "Cycle patterns and phenotype labels are educational. Pregnancy, fertility and medication guidance require a qualified clinician."
+  },
+  diabetes: {
+    title: "Diabetes Care",
+    tone: "#247A87",
+    focus: "Glucose-aware nutrition, monitoring and complication prevention",
+    today: ["Log fasting or post-meal glucose", "Pair carbohydrates with protein or fibre", "Walk gently after a meal if clinically appropriate"],
+    trackers: ["Glucose & meal context", "Medication adherence", "Activity & sleep", "Foot-care check"],
+    labs: ["HbA1c", "Kidney function & urine microalbumin", "Lipid profile", "Eye and foot screening"],
+    milestones: [["1 month", "Build a reliable glucose, meal and medication baseline."], ["3 months", "Review glucose patterns and clinician-set targets."], ["6 months", "Reassess HbA1c and preventive screening priorities."]],
+    safety: "Do not change insulin or medication from app guidance. Severe low or high glucose symptoms require urgent medical care."
+  },
+  metabolic: {
+    title: "Metabolic Reset",
+    tone: "#B17424",
+    focus: "Sustainable weight, waist, liver and insulin-resistance support",
+    today: ["Meet your protein and fibre target", "Add a post-meal walk", "Protect your sleep window"],
+    trackers: ["Weekly weight & waist", "Meal timing & cravings", "Strength, steps & recovery", "Sleep & stress"],
+    labs: ["HbA1c & fasting glucose", "Fasting insulin", "Lipid profile", "Liver function"],
+    milestones: [["1 month", "Create repeatable meals, movement and sleep routines."], ["3 months", "Review weight, waist, energy and metabolic trends."], ["6 months", "Consolidate habits and reassess liver and metabolic markers."]],
+    safety: "Use weekly trends rather than daily weight changes. Rapid or unexplained weight change needs clinical review."
+  },
+  autoimmune: {
+    title: "Autoimmune Support",
+    tone: "#5865A8",
+    focus: "Flare-aware symptom, energy and inflammation support",
+    today: ["Record pain, fatigue and digestion", "Choose an energy-appropriate activity", "Note possible flare triggers without restricting food unnecessarily"],
+    trackers: ["Flare & symptom diary", "Pain, fatigue & digestion", "Medication adherence", "Sleep, stress & activity"],
+    labs: ["Clinician-selected biomarkers", "Vitamin D & B12", "Inflammation markers", "Medication monitoring tests"],
+    milestones: [["1 month", "Establish an individual symptom and energy baseline."], ["3 months", "Review possible patterns with the treating clinician."], ["6 months", "Build a longitudinal flare and recovery summary."]],
+    safety: "Never stop prescribed medication because of a symptom correlation or AI suggestion. Flare management remains clinician-led."
+  },
+  beauty: {
+    title: "Skin & Hair Wellness",
+    tone: "#9B3C73",
+    focus: "Skin, hair, nutrition and routine consistency",
+    today: ["Complete your morning or evening routine", "Log skin or hair concerns", "Meet hydration and protein goals"],
+    trackers: ["Acne & pigmentation", "Hair fall & scalp health", "Routine adherence", "Cycle, sleep & stress context"],
+    labs: ["Vitamin D & B12", "Iron studies when advised", "Thyroid profile", "Hormonal tests when advised"],
+    milestones: [["1 month", "Build a consistent routine and concern baseline."], ["3 months", "Compare trends using consistent observations or photos."], ["6 months", "Review sustainable progress and specialist needs."]],
+    safety: "Results vary and cosmetic claims are not guaranteed. Persistent, painful or rapidly changing concerns need dermatology review."
+  },
+  wellness: {
+    title: "Everyday Wellness",
+    tone: colors.primary,
+    focus: "Energy, sleep, nutrition, movement and preventive health",
+    today: ["Complete one nutrition goal", "Move in a way that suits your energy", "Protect your sleep and recovery routine"],
+    trackers: ["Energy & mood", "Meals & hydration", "Movement", "Sleep & stress"],
+    labs: ["Preventive screening by age and history", "Vitamin levels when indicated", "Metabolic screening", "Clinician-recommended tests"],
+    milestones: [["1 month", "Build a consistent daily wellness baseline."], ["3 months", "Review energy, sleep and activity trends."], ["6 months", "Reassess goals and preventive-health priorities."]],
+    safety: "Wellness guidance is educational and does not replace individualized medical assessment."
+  }
 };
 
 programCopy.metabolic_reset = programCopy.metabolic;

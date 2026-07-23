@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
-import { Bot, Check, ChevronLeft, ClipboardCheck, Clock3, CreditCard, Edit3, FileUp, Info, LayoutDashboard, Save, ShieldCheck, Trash2 } from "lucide-react-native";
+import { Activity, Bot, Check, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, CreditCard, Edit3, FileUp, FlaskConical, Info, LayoutDashboard, Save, ShieldCheck, Target, Trash2, TriangleAlert, TrendingUp } from "lucide-react-native";
 import { api } from "../../api";
 import { AssessmentQuestion, AssessmentValue, assessmentDefinitions, serializeAssessment, validateSection, visibleQuestions } from "../../assessmentQuestionnaires";
 import { useAuth } from "../../auth";
@@ -28,12 +28,27 @@ export function ProgramDashboardScreen({ navigation, route }: NavProps) {
     ["Sleep", health.metrics.sleepHours == null ? "--" : Number(health.metrics.sleepHours).toFixed(1), "hours"],
     ["Glucose", health.metrics.bloodGlucoseMgDl == null ? "--" : String(Math.round(health.metrics.bloodGlucoseMgDl)), "mg/dL"]
   ] : [["Steps", "--", "connect device"], ["Resting HR", "--", "connect device"], ["Sleep", "--", "connect device"], ["Glucose", "--", "when available"]];
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
+  const trackerRoute = (tracker: string) => {
+    const label = tracker.toLowerCase();
+    if (label.includes("meal") || label.includes("nutrition")) return "camera";
+    if (label.includes("medication")) return "reminders";
+    if (label.includes("cycle") || label.includes("symptom") || label.includes("flare") || label.includes("pain") || label.includes("acne") || label.includes("hair")) return "symptoms";
+    if (label.includes("sleep") || label.includes("activity") || label.includes("steps") || label.includes("weight") || label.includes("waist")) return "devices";
+    return "reports";
+  };
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}>
     <Back navigation={navigation} title={data.title} />
-    <GlassCard contentStyle={{ gap: 10 }}><Bot color={data.tone} size={22} /><Badge label="AI INSIGHT" tone="purple" /><Text style={s.big}>{insight.score}/100</Text><Muted>{insight.recommendation}</Muted></GlassCard>
+    <GlassCard contentStyle={{ gap: 10 }}><Badge label="YOUR PROGRAM FOCUS" tone="plain" /><Text selectable style={s.big}>{data.focus}</Text><Muted>Your dashboard adapts its priorities, tracking and educational guidance to this program.</Muted></GlassCard>
+    <Card><View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><Target color={data.tone} size={21} /><Text selectable style={s.cardTitle}>Today’s priorities</Text></View>{data.today.map((action, index) => <Pressable key={action} accessibilityRole="button" onPress={() => navigation.navigate("Utility", { type: trackerRoute(action), programKey: key })} style={({ pressed }) => ({ minHeight: 54, flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.divider, opacity: pressed ? .7 : 1 })}><CheckCircle2 color={data.tone} size={20} /><View style={{ flex: 1 }}><Text selectable style={{ color: colors.text, fontWeight: "800" }}>{action}</Text><Muted>Priority {index + 1} of {data.today.length}</Muted></View><ChevronRight color={colors.muted} size={18} /></Pressable>)}</Card>
+    <GlassCard contentStyle={{ gap: 10 }}><Bot color={data.tone} size={22} /><Badge label="PROGRAM INSIGHT" tone="purple" /><Text selectable style={s.big}>{insight.score}/100</Text><Muted>{insight.recommendation}</Muted><Muted>Why this appears: based on your selected program and available wellness data. This score is educational, not diagnostic.</Muted></GlassCard>
+    <Text selectable style={s.cardTitle}>Connected-health snapshot</Text>
     <View style={s.grid}>{readings.map(m => <Metric key={m[0]} label={m[0]} value={m[1]} sub={m[2]} tone={data.tone} />)}</View>
-    <Card><Text style={s.cardTitle}>Highest impact actions</Text>{data.actions.map(a => <Checklist key={a} label={a} />)}</Card>
+    <Card><View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><Activity color={data.tone} size={21} /><Text selectable style={s.cardTitle}>Program trackers</Text></View>{data.trackers.map(tracker => <Pressable key={tracker} accessibilityRole="button" onPress={() => navigation.navigate("Utility", { type: trackerRoute(tracker), programKey: key })} style={({ pressed }) => ({ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderTopColor: colors.divider, opacity: pressed ? .7 : 1 })}><Text selectable style={{ color: colors.text, flex: 1, fontWeight: "700" }}>{tracker}</Text><ChevronRight color={colors.muted} size={18} /></Pressable>)}</Card>
+    <Card><View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><TrendingUp color={data.tone} size={21} /><Text selectable style={s.cardTitle}>Milestone roadmap</Text></View>{data.milestones.map(([timeframe, goal]) => <View key={timeframe} style={{ gap: 5, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.divider }}><Badge label={timeframe.toUpperCase()} tone="plain" /><Muted>{goal}</Muted></View>)}</Card>
+    <Card><View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><FlaskConical color={data.tone} size={21} /><Text selectable style={s.cardTitle}>Tests to discuss with your clinician</Text></View>{data.labs.map(test => <Checklist key={test} label={test} />)}<Pressable accessibilityRole="button" onPress={() => navigation.navigate("Tests")} style={{ minHeight: 48, justifyContent: "center" }}><Text selectable style={{ color: data.tone, fontWeight: "900" }}>Explore health tests</Text></Pressable></Card>
+    <Card><View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><TriangleAlert color={colors.gold} size={21} /><Text selectable style={s.cardTitle}>Safety guidance</Text></View><Muted>{data.safety}</Muted></Card>
     <Button title="Ask AI Assistant" onPress={() => navigation.navigate("AIAssistant", { programKey: key })} />
+    <Button title="Review Assessment" onPress={() => navigation.navigate("AssessmentQuiz", { programKey: key })} />
   </ScrollView></SafeAreaView></Screen>;
 }
 
@@ -50,9 +65,10 @@ export function ProgramsNativeScreen({ navigation }: NavProps) {
 export function ProgramLandingScreen({ navigation, route }: NavProps) {
   const key = String(route?.params?.programKey || "pcos");
   const copy = programCopy[key] || programCopy.pcos;
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}>
     <Back navigation={navigation} title={copy.title} />
-    <GlassCard><Badge label="PERSONALISED PROGRAM" /><Text style={s.big}>{copy.title}</Text><Muted>Assessment, plan selection, dashboards, reminders, reports, and expert support are available in the native app.</Muted></GlassCard>
+    <GlassCard contentStyle={{ gap: 9 }}><Badge label="PERSONALISED PROGRAM" /><Text selectable style={s.big}>{copy.title}</Text><Muted>{copy.focus}</Muted></GlassCard>
+    <Card><Text selectable style={s.cardTitle}>What this journey supports</Text>{copy.trackers.slice(0, 3).map(item => <Checklist key={item} label={item} />)}<Muted>{copy.safety}</Muted></Card>
     <RowButton icon={ClipboardCheck} title="Take assessment" subtitle="Condition-specific intake and personalized report" onPress={() => navigation.navigate("AssessmentQuiz", { programKey: key })} />
     <RowButton icon={CreditCard} title="View plans" subtitle="Pricing cards and payment checkout" onPress={() => navigation.navigate("Plans", { programKey: key })} />
     <RowButton icon={LayoutDashboard} title="Open dashboard" subtitle="Native program dashboard" onPress={() => navigation.navigate("ProgramDashboard", { programKey: key })} />
