@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from "react-native";
 import { DefaultTheme, NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { FlaskConical, HeartPulse, Home, ListChecks, ShoppingBag, User } from "lucide-react-native";
+import { HeartPulse, Home, ListChecks, ShoppingBag, User } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoginScreen, OtpScreen, RegisterScreen } from "../screens/AuthScreens";
 import { AddReminderScreen, NotificationsScreen, OnboardingScreen } from "../screens/FeatureScreens";
@@ -26,7 +26,6 @@ function MainTabs() {
     <Tabs.Screen name="Store" component={StoreScreen} options={{ tabBarIcon: ({ color, size }) => <ShoppingBag color={color} size={size} /> }} />
     <Tabs.Screen name="Programs" component={ProgramsNativeScreen} options={{ tabBarIcon: ({ color, size }) => <HeartPulse color={color} size={size} /> }} />
     <Tabs.Screen name="Track" component={TrackScreen} options={{ tabBarIcon: ({ color, size }) => <ListChecks color={color} size={size} /> }} />
-    <Tabs.Screen name="Tests" component={TestsScreen} options={{ tabBarIcon: ({ color, size }) => <FlaskConical color={color} size={size} /> }} />
     <Tabs.Screen name="Account" component={ProfileNativeScreen} options={{ tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
   </Tabs.Navigator>;
 }

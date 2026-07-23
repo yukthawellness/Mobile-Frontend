@@ -21,23 +21,23 @@ export function GlassCard({ children, style, contentStyle, intensity = 32, ...pr
     <View style={[styles.glassContent, contentStyle]}>{children}</View>
   </View>;
 }
-export function Field(props:TextInputProps){return <TextInput placeholderTextColor={colors.faint} {...props} style={[styles.field,props.style]}/>}
-export function Button({title,onPress,disabled=false}:{title:string;onPress:()=>void;disabled?:boolean}){return <Pressable disabled={disabled} onPress={onPress} style={({pressed})=>[(pressed||disabled)&&{opacity:.7}]}><LinearGradient colors={disabled?[colors.disabledBg,colors.disabledBg]:[colors.primary,colors.gold]} start={{x:0,y:.5}} end={{x:1,y:.5}} style={styles.button}><Text style={[styles.buttonText,disabled&&{color:colors.disabledText}]}>{title}</Text></LinearGradient></Pressable>}
-export function Title({children}:{children:React.ReactNode}){return <Text style={styles.title}>{children}</Text>}
-export function Muted({children}:{children:React.ReactNode}){return <Text style={styles.muted}>{children}</Text>}
+export function Field(props:TextInputProps){return <TextInput placeholderTextColor={colors.faint} accessibilityLabel={props.accessibilityLabel || props.placeholder} {...props} style={[styles.field,props.style]}/>}
+export function Button({title,onPress,disabled=false}:{title:string;onPress:()=>void;disabled?:boolean}){return <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress} style={({pressed})=>[(pressed||disabled)&&{opacity:.7}]}><LinearGradient colors={disabled?[colors.disabledBg,colors.disabledBg]:[colors.primary,colors.gold]} start={{x:0,y:.5}} end={{x:1,y:.5}} style={styles.button}><Text selectable style={[styles.buttonText,disabled&&{color:colors.disabledText}]}>{title}</Text></LinearGradient></Pressable>}
+export function Title({children}:{children:React.ReactNode}){return <Text selectable accessibilityRole="header" style={styles.title}>{children}</Text>}
+export function Muted({children}:{children:React.ReactNode}){return <Text selectable style={styles.muted}>{children}</Text>}
 export function Badge({ label, tone = "rose" }: { label: string; tone?: "rose" | "green" | "amber" | "purple" | "plain" }) {
   const fg = tone === "green" ? colors.green : tone === "amber" ? colors.gold : tone === "purple" ? colors.gold : tone === "plain" ? colors.muted : colors.primary;
   const bg = tone === "plain" ? "rgba(234,246,243,0.85)" : tone === "amber" || tone === "purple" ? "rgba(201,150,43,0.12)" : "rgba(155,35,53,0.09)";
-  return <Text style={[styles.badge, { color: fg, borderColor: tone === "plain" ? "rgba(100,180,170,0.30)" : fg, backgroundColor: bg }]}>{label}</Text>;
+  return <Text selectable style={[styles.badge, { color: fg, borderColor: tone === "plain" ? "rgba(100,180,170,0.30)" : fg, backgroundColor: bg }]}>{label}</Text>;
 }
 export function Header({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
   return <View style={styles.header}><View style={{ flex: 1 }}><Title>{title}</Title>{subtitle ? <Muted>{subtitle}</Muted> : null}</View>{right}</View>;
 }
 export function RowButton({ title, subtitle, onPress, icon: Icon }: { title: string; subtitle?: string; onPress: () => void; icon?: AppIcon }) {
-  return <Pressable onPress={onPress}>{({ pressed }) => <Card style={[styles.rowButton, pressed && styles.pressed]}>{Icon ? <View style={styles.iconWell}><Icon color={colors.primary} size={19} /></View> : null}<View style={{ flex: 1 }}><Text style={styles.rowTitle}>{title}</Text>{subtitle ? <Muted>{subtitle}</Muted> : null}</View><Text style={styles.chev}>{">"}</Text></Card>}</Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title} onPress={onPress}>{({ pressed }) => <Card style={[styles.rowButton, pressed && styles.pressed]}>{Icon ? <View style={styles.iconWell}><Icon color={colors.primary} size={19} /></View> : null}<View style={{ flex: 1 }}><Text selectable style={styles.rowTitle}>{title}</Text>{subtitle ? <Muted>{subtitle}</Muted> : null}</View><Text style={styles.chev}>{">"}</Text></Card>}</Pressable>;
 }
 export function Metric({ label, value, sub, tone = colors.rose }: { label: string; value: string; sub?: string; tone?: string }) {
-  return <Card style={styles.metric}><Text style={styles.metricLabel}>{label}</Text><Text style={[styles.metricValue, { color: tone }]}>{value}</Text>{sub ? <Text style={styles.metricSub}>{sub}</Text> : null}</Card>;
+  return <Card style={styles.metric}><Text selectable style={styles.metricLabel}>{label}</Text><Text selectable style={[styles.metricValue, { color: tone }]}>{value}</Text>{sub ? <Text selectable style={styles.metricSub}>{sub}</Text> : null}</Card>;
 }
 export function EmptyState({ title, body }: { title: string; body?: string }) {
   return <Card><Text style={styles.rowTitle}>{title}</Text>{body ? <Muted>{body}</Muted> : null}</Card>;
