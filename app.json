@@ -76,6 +76,14 @@
           "cameraPermission": "Allow Yuktha to capture meal photos"
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Yuktha to select blood report images for your health assessment.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
       "expo-background-task",
       [
         "expo-build-properties",

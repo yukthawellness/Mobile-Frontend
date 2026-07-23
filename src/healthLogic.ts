@@ -38,6 +38,9 @@ export function localFoodAnalysis(mealName = "Logged meal", ingredients: string[
 
 export function localAssessment(programKey = "pcos", answers: string[] = []) {
   const insight = localInsight(programKey);
-  const risk = answers.length >= 4 ? "moderate" : "low";
-  return { title: `${insight.title} Assessment`, risk, score: risk === "moderate" ? 68 : 78, summary: `Your responses suggest ${risk} priority for ${insight.driver}.`, focusAreas: [insight.driver, "nutrition rhythm", "sleep consistency"], plan: insight.nextActions };
+  const text = answers.join(" ").toLowerCase();
+  const concernCount = ["frequently irregular", "rarely have periods", "above 7%", "very high", "poor sleep", "constant fatigue", "difficulty losing", "insulin resistance", "foot ulcers", "kidney disease", "heart disease"].filter(term => text.includes(term)).length;
+  const risk = concernCount >= 5 ? "high" : concernCount >= 2 ? "moderate" : "low";
+  const score = risk === "high" ? 54 : risk === "moderate" ? 68 : 78;
+  return { title: `${insight.title} Assessment`, risk, score, scores: [{ label: "Overall Wellness", score }, { label: "Metabolic Health", score: Math.max(0, score - (text.includes("sugar") || text.includes("glucose") ? 7 : 1)) }, { label: "Lifestyle", score: Math.max(0, score - (text.includes("sedentary") ? 8 : 0)) }, { label: "Nutrition", score: Math.max(0, score - (text.includes("processed") || text.includes("daily") ? 6 : 0)) }, { label: "Stress & Sleep", score: Math.max(0, score - (text.includes("high") || text.includes("poor") ? 7 : 0)) }], summary: `Your responses suggest ${risk} priority for ${insight.driver}.`, focusAreas: [insight.driver, "nutrition rhythm", "sleep consistency"], plan: insight.nextActions, nextActions: insight.nextActions, disclaimer: "Educational wellness guidance only; not a diagnosis." };
 }

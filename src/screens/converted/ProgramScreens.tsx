@@ -1,10 +1,15 @@
-import React, { useEffect, useState } from "react";
-import { FlatList, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
-import { Bot, ClipboardCheck, CreditCard, LayoutDashboard } from "lucide-react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as ImagePicker from "expo-image-picker";
+import { Bot, Check, ChevronLeft, ClipboardCheck, CreditCard, FileUp, LayoutDashboard } from "lucide-react-native";
 import { api } from "../../api";
-import { Badge, Button, Card, EmptyState, GlassCard, Header, Metric, Muted, RowButton, Screen, Title } from "../../components";
+import { AssessmentQuestion, AssessmentValue, assessmentDefinitions, serializeAssessment, validateSection, visibleQuestions } from "../../assessmentQuestionnaires";
+import { Badge, Button, Card, EmptyState, Field, GlassCard, Header, Metric, Muted, RowButton, Screen, Title } from "../../components";
 import { demoPlans, demoPrograms } from "../../demoData";
 import { localAssessment, localInsight } from "../../healthLogic";
+import { colors } from "../../theme";
+import { uploadReportPhoto, UploadedImage } from "../../uploads";
 import { programCopy } from "./programContent";
 import { Back, Checklist, NavProps, styles as s } from "./screenShared";
 
@@ -54,30 +59,104 @@ export function ProgramLandingScreen({ navigation, route }: NavProps) {
 }
 
 export function AssessmentQuizScreen({ navigation, route }: NavProps) {
-  const [step, setStep] = useState(0);
-  const [answers, setAnswers] = useState<string[]>([]);
   const key = String(route?.params?.programKey || "wellness");
-  const banks: Record<string, [string, string[]][]> = {
-    pcos: [["Cycle pattern", ["Regular", "Occasionally irregular", "Very irregular"]], ["Primary concern", ["Cycles", "Acne or hair", "Weight", "Fertility"]], ["Energy pattern", ["Steady", "Afternoon slump", "Frequently tired"]], ["Current support", ["Medication", "Supplements", "Lifestyle only"]], ["Preferred support", ["AI plan", "Expert consult", "Device tracking"]]],
-    diabetes: [["Current glucose control", ["In range", "Variable", "Often high"]], ["Monitoring", ["CGM", "Glucometer", "Not monitoring"]], ["Meal pattern", ["Regular", "Late meals", "Frequent snacks"]], ["Movement", ["Low", "Moderate", "Active"]], ["Preferred support", ["Meal plan", "Expert consult", "Device tracking"]]],
-    metabolic: [["Primary goal", ["Lose fat", "Improve energy", "Reduce waist"]], ["Energy pattern", ["Steady", "Afternoon slump", "Frequently tired"]], ["Current routine", ["Beginner", "Consistent", "Advanced"]], ["Sleep", ["Under 6 hours", "6-7 hours", "7+ hours"]], ["Preferred support", ["AI plan", "Expert consult", "Device tracking"]]],
-    beauty: [["Primary concern", ["Acne", "Pigmentation", "Hair health", "Dryness"]], ["Skin sensitivity", ["Low", "Moderate", "High"]], ["Current routine", ["Basic", "Consistent", "Advanced"]], ["Lifestyle factor", ["Stress", "Sleep", "Nutrition"]], ["Preferred support", ["Care plan", "Products", "Expert consult"]]],
-    autoimmune: [["Current flare load", ["Low", "Moderate", "High"]], ["Main symptom", ["Fatigue", "Pain", "Digestive", "Skin"]], ["Sleep quality", ["Restorative", "Variable", "Poor"]], ["Known triggers", ["Stress", "Food", "Infection", "Unsure"]], ["Preferred support", ["Tracking", "Meal plan", "Expert consult"]]],
-    wellness: [["Primary goal", ["Energy", "Sleep", "Stress", "Fitness"]], ["Energy pattern", ["Steady", "Afternoon slump", "Frequently tired"]], ["Current routine", ["Beginner", "Consistent", "Advanced"]], ["Stress load", ["Low", "Moderate", "High"]], ["Preferred support", ["AI plan", "Mindfulness", "Expert consult"]]]
+  const definition = assessmentDefinitions[key] || assessmentDefinitions.wellness;
+  const [step, setStep] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, AssessmentValue>>({});
+  const [reports, setReports] = useState<UploadedImage[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const draftKey = `assessment-draft:${definition.key}:${definition.version}`;
+  const section = definition.sections[step];
+  const questions = useMemo(() => visibleQuestions(section, answers), [section, answers]);
+
+  useEffect(() => {
+    AsyncStorage.getItem(draftKey).then(value => {
+      if (!value) return;
+      const draft = JSON.parse(value);
+      setAnswers(draft.answers || {});
+      setReports(draft.reports || []);
+      setStep(Math.min(Number(draft.step) || 0, definition.sections.length - 1));
+    }).catch(() => undefined);
+  }, [draftKey]);
+
+  useEffect(() => {
+    AsyncStorage.setItem(draftKey, JSON.stringify({ step, answers, reports })).catch(() => undefined);
+  }, [answers, draftKey, reports, step]);
+
+  const setAnswer = (question: AssessmentQuestion, value: string) => {
+    setAnswers(current => {
+      if (question.type !== "multi") return { ...current, [question.id]: value };
+      const selected = Array.isArray(current[question.id]) ? current[question.id] as string[] : [];
+      if (value === "None" || value === "No medications") return { ...current, [question.id]: selected.includes(value) ? [] : [value] };
+      const withoutNone = selected.filter(item => item !== "None" && item !== "No medications");
+      const next = withoutNone.includes(value) ? withoutNone.filter(item => item !== value) : [...withoutNone, value];
+      if (question.maxSelections && next.length > question.maxSelections) {
+        Alert.alert("Selection limit", `Choose up to ${question.maxSelections} options.`);
+        return current;
+      }
+      return { ...current, [question.id]: next };
+    });
   };
-  const assessment = banks[key] || banks[key === "metabolic_reset" ? "metabolic" : "wellness"];
-  const questions = assessment.map(item => item[0]);
-  const options = assessment.map(item => item[1]);
-  const choose = (x: string) => { setAnswers(v => [...v.slice(0, step), x]); step < questions.length - 1 ? setStep(step + 1) : navigation.navigate("AssessmentReport", { programKey: route?.params?.programKey, answers: [...answers, x] }); };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={s.content}><Back navigation={navigation} title="Assessment" /><Muted>Step {step + 1} of {questions.length}</Muted><Title>{questions[step]}</Title>{options[step].map(x => <RowButton key={x} title={x} onPress={() => choose(x)} />)}</View></SafeAreaView></Screen>;
+
+  const uploadReport = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) return Alert.alert("Permission required", "Allow photo access to attach a blood-report image.");
+    const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.82, allowsEditing: false });
+    if (result.canceled || !result.assets[0]?.uri) return;
+    try {
+      setUploading(true);
+      const uploaded = await uploadReportPhoto(result.assets[0].uri);
+      setReports(current => [...current, uploaded]);
+    } catch (error) {
+      Alert.alert("Report upload failed", (error as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const next = async () => {
+    const error = validateSection(section, answers);
+    if (error) return Alert.alert("Complete this section", error);
+    if (step < definition.sections.length - 1) return setStep(current => current + 1);
+    const serialized = serializeAssessment(definition, answers);
+    await AsyncStorage.removeItem(draftKey).catch(() => undefined);
+    navigation.navigate("AssessmentReport", { programKey: definition.key, answers: serialized, assessmentVersion: definition.version, reportPublicIds: reports.map(item => item.publicId) });
+  };
+
+  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={{ flex: 1 }}>
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}>
+      <Back navigation={navigation} title={definition.title} />
+      <View style={{ height: 7, borderRadius: 99, backgroundColor: colors.disabledBg, overflow: "hidden" }}><View style={{ width: `${((step + 1) / definition.sections.length) * 100}%`, height: "100%", backgroundColor: colors.primary }} /></View>
+      <Muted>SECTION {step + 1} OF {definition.sections.length}</Muted>
+      <Title>{section.title}</Title>
+      {section.description ? <Muted>{section.description}</Muted> : null}
+      {questions.map(question => <AssessmentField key={question.id} question={question} value={answers[question.id]} onChange={value => setAnswer(question, value)} onUpload={uploadReport} uploading={uploading} reports={reports} />)}
+      <Card><Muted>Your answers support personalized wellness guidance and do not provide a diagnosis. Medication changes require a qualified clinician.</Muted></Card>
+    </ScrollView>
+    <View style={{ flexDirection: "row", gap: 10, paddingHorizontal: 24, paddingBottom: 18 }}>
+      {step > 0 ? <Pressable accessibilityRole="button" onPress={() => setStep(current => current - 1)} style={[s.iconBtn, { width: 52, height: 52 }]}><ChevronLeft color={colors.text} /></Pressable> : null}
+      <View style={{ flex: 1 }}><Button title={step === definition.sections.length - 1 ? "Generate Assessment Report" : "Continue"} onPress={next} /></View>
+    </View>
+  </View></SafeAreaView></Screen>;
+}
+
+function AssessmentField({ question, value, onChange, onUpload, uploading, reports }: { question: AssessmentQuestion; value?: AssessmentValue; onChange: (value: string) => void; onUpload: () => void; uploading: boolean; reports: UploadedImage[] }) {
+  if (question.type === "report") return <Card><Text style={s.cardTitle}>{question.label}</Text><Muted>JPG or PNG images are uploaded to your private report folder and only references are included with the assessment.</Muted><Button title={uploading ? "Uploading..." : "Choose report image"} disabled={uploading} onPress={onUpload} />{reports.length ? <View style={{ paddingTop: 10, gap: 6 }}>{reports.map((_, index) => <View key={index} style={{ flexDirection: "row", gap: 8, alignItems: "center" }}><FileUp color={colors.green} size={16} /><Muted>Report image {index + 1} attached</Muted></View>)}</View> : null}</Card>;
+  const selected = Array.isArray(value) ? value : value ? [value] : [];
+  return <Card><Text style={s.cardTitle}>{question.label}{question.optional ? " (Optional)" : ""}</Text>{question.type === "number" || question.type === "text" ? <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Field value={typeof value === "string" ? value : ""} onChangeText={onChange} keyboardType={question.type === "number" ? "decimal-pad" : "default"} placeholder={question.unit ? `Enter ${question.unit}` : "Enter your answer"} style={{ flex: 1 }} />{question.unit ? <Muted>{question.unit}</Muted> : null}</View> : <View style={{ gap: 8 }}>{question.options?.map(option => {
+    const active = selected.includes(option);
+    return <Pressable accessibilityRole={question.type === "multi" ? "checkbox" : "radio"} accessibilityState={{ checked: active }} key={option} onPress={() => onChange(option)} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 14, borderWidth: 1.5, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? "rgba(155,35,53,0.08)" : "rgba(255,255,255,0.72)" }}><View style={{ width: 22, height: 22, borderRadius: question.type === "multi" ? 7 : 11, borderWidth: 1.5, borderColor: active ? colors.primary : colors.faint, backgroundColor: active ? colors.primary : "transparent", alignItems: "center", justifyContent: "center" }}>{active ? <Check color="white" size={14} /> : null}</View><Text style={{ flex: 1, color: colors.text, fontWeight: "700" }}>{option}</Text></Pressable>;
+  })}</View>}{question.maxSelections ? <Muted>{selected.length}/{question.maxSelections} selected</Muted> : null}</Card>;
 }
 
 export function AssessmentReportScreen({ navigation, route }: NavProps) {
   const key = String(route?.params?.programKey || "pcos");
   const answers = (route?.params?.answers as string[]) || [];
   const [report, setReport] = useState<any>(localAssessment(key, answers));
-  useEffect(() => { api.post<any>("/ai/assessment-report", { programKey: key, answers }).then(setReport).catch(() => setReport(localAssessment(key, answers))); }, [key]);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Assessment Report" /><GlassCard><Badge label={`${String(report.risk).toUpperCase()} PRIORITY`} tone={report.risk === "moderate" ? "amber" : "green"} /><Text style={s.big}>{report.score}/100</Text><Muted>{report.summary}</Muted></GlassCard><Card><Text style={s.cardTitle}>Focus areas</Text>{report.focusAreas?.map((x: string) => <Checklist key={x} label={x} />)}</Card><RowButton icon={CreditCard} title="View plans" onPress={() => navigation.navigate("Plans", { programKey: key })} /><RowButton icon={LayoutDashboard} title="Open dashboard" onPress={() => navigation.navigate("ProgramDashboard", { programKey: key })} /></ScrollView></SafeAreaView></Screen>;
+  const definition = assessmentDefinitions[key] || assessmentDefinitions.wellness;
+  useEffect(() => { api.post<any>("/ai/assessment-report", { programKey: key, answers, assessmentVersion: route?.params?.assessmentVersion, reportPublicIds: route?.params?.reportPublicIds || [] }).then(setReport).catch(() => setReport(localAssessment(key, answers))); }, [answers, key]);
+  const scores = Array.isArray(report.scores) && report.scores.length ? report.scores : definition.outputLabels.slice(0, 5).map((label: string) => ({ label: label.replace(" Score", ""), score: report.score }));
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}><Back navigation={navigation} title="Assessment Report" /><GlassCard><Badge label={`${String(report.risk).toUpperCase()} PRIORITY`} tone={report.risk === "high" || report.risk === "urgent" ? "rose" : report.risk === "moderate" ? "amber" : "green"} /><Text style={s.big}>{report.score}/100</Text><Muted>{report.summary}</Muted></GlassCard><View style={s.grid}>{scores.slice(0, 6).map((item: any) => <Metric key={item.label} label={item.label} value={`${item.score}`} sub="wellness indicator" />)}</View><Card><Text style={s.cardTitle}>Potential areas to review</Text>{report.focusAreas?.map((x: string) => <Checklist key={x} label={x} />)}<Muted>{report.disclaimer || "These patterns are educational and not a diagnosis. Discuss concerning symptoms, pregnancy, medication, or abnormal reports with a qualified clinician."}</Muted></Card>{report.nextActions?.length ? <Card><Text style={s.cardTitle}>Recommended next steps</Text>{report.nextActions.map((x: string) => <Checklist key={x} label={x} />)}</Card> : null}<RowButton icon={CreditCard} title="View plans" onPress={() => navigation.navigate("Plans", { programKey: key })} /><RowButton icon={LayoutDashboard} title="Open dashboard" onPress={() => navigation.navigate("ProgramDashboard", { programKey: key })} /></ScrollView></SafeAreaView></Screen>;
 }
 
 export function PlansScreen({ navigation, route }: NavProps) {

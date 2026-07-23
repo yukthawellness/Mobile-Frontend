@@ -20,7 +20,8 @@ test("food analysis is deterministic and adds a high-carb action", () => {
   assert.match(result.recommendation, /walk/i);
 });
 
-test("assessment risk changes only after sufficient answers", () => {
-  assert.equal(localAssessment("pcos", ["one", "two", "three"]).risk, "low");
-  assert.equal(localAssessment("pcos", ["one", "two", "three", "four"]).risk, "moderate");
+test("assessment risk reflects concerning responses rather than questionnaire length", () => {
+  assert.equal(localAssessment("pcos", ["Mostly home-cooked meals", "7–8 hours", "Moderately Active"]).risk, "low");
+  assert.equal(localAssessment("pcos", ["Frequently irregular", "Difficulty losing weight", "Very High stress"]).risk, "moderate");
+  assert.equal(localAssessment("diabetes", ["Above 7%", "Kidney Disease", "Heart Disease", "Foot Ulcers", "Very High stress"]).risk, "high");
 });
