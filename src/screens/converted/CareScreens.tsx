@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, Image, Modal, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { Activity, Bell, CalendarDays, Check, CreditCard, FileText, HelpCircle, History, Package, Play, Send, Settings, Share2, ShieldCheck, UserCog, UserRound, Watch } from "lucide-react-native";
+import { Activity, AlertCircle, Bell, CalendarDays, Check, CreditCard, FileText, HelpCircle, History, Package, Play, Send, Settings, Share2, ShieldCheck, TrendingUp, UserCog, UserRound, Watch } from "lucide-react-native";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import { api } from "../../api";
 import { useAuth } from "../../auth";
@@ -14,6 +14,7 @@ import { connectNativeHealthSource, joinAgoraRoom, registerPushNotifications } f
 import { colors } from "../../theme";
 import { uploadMealPhoto, UploadedImage } from "../../uploads";
 import { Back, NavProps, styles as s } from "./screenShared";
+import { programTrackers } from "./programTrackers";
 
 const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 
@@ -80,6 +81,7 @@ export function UtilityScreen({ navigation, route }: NavProps) {
   if (type === "checkout") return <CheckoutScreen navigation={navigation} route={route} />;
   if (type === "video") return <VideoConsultScreen navigation={navigation} route={route} />;
   if (type === "symptoms") return <SymptomsScreen navigation={navigation} />;
+  if (type === "program-tracker") return <ProgramTrackerScreen navigation={navigation} route={route} />;
   if (type === "mindfulness") return <MindfulnessScreen navigation={navigation} />;
   if (type === "reports") return <ReportsScreen navigation={navigation} />;
   if (type === "help") return <HelpScreen navigation={navigation} />;
@@ -123,6 +125,85 @@ function SymptomsScreen({ navigation }: NavProps) {
     }
   };
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Symptoms Log" /><Muted>Tap symptoms you noticed today.</Muted>{symptoms.map(x => <RowButton key={x} title={x} subtitle={selected.includes(x) ? "Logged" : "Tap to log"} onPress={() => setSelected(v => v.includes(x) ? v.filter(y => y !== x) : [...v, x])} />)}<Button title="Save Symptoms" onPress={save} /><Card><Text style={s.cardTitle}>{status}</Text></Card></ScrollView></SafeAreaView></Screen>;
+}
+
+function ProgramTrackerScreen({ navigation, route }: NavProps) {
+  const programKey = String(route?.params?.programKey || "wellness");
+  const config = programTrackers[programKey] || programTrackers.wellness;
+  const today = new Date().toISOString().slice(0, 10);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [severity, setSeverity] = useState(0);
+  const [metrics, setMetrics] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState("");
+  const [history, setHistory] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [saved, setSaved] = useState("");
+
+  const load = async () => {
+    setError("");
+    try {
+      const rows = await api.get<any[]>(`/tracking/symptoms?programKey=${encodeURIComponent(programKey)}`);
+      setHistory(rows);
+      const entry = rows.find(item => item.date === today);
+      if (entry) {
+        setSelected((entry.categories || []).filter((item: unknown) => typeof item === "string"));
+        setSeverity(Number(entry.severity) || 0);
+        setMetrics(Object.fromEntries(Object.entries(entry.metrics || {}).map(([key, value]) => [key, String(value)])));
+        setNotes(entry.notes || "");
+      }
+    } catch (cause) {
+      setError((cause as Error).message || "Could not load your check-in history.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => { void load(); }, [programKey]);
+
+  const metricError = useMemo(() => {
+    for (const metric of config.metrics) {
+      if (!metrics[metric.key]) continue;
+      const value = Number(metrics[metric.key]);
+      if (!Number.isFinite(value) || value < metric.min || value > metric.max) return `${metric.label} must be between ${metric.min} and ${metric.max} ${metric.unit}.`;
+    }
+    return "";
+  }, [config.metrics, metrics]);
+
+  const save = async () => {
+    if (metricError) return Alert.alert("Check the values", metricError);
+    setSaving(true);
+    setSaved("");
+    try {
+      const numericMetrics = Object.fromEntries(Object.entries(metrics).filter(([, value]) => value !== "").map(([key, value]) => [key, Number(value)]));
+      await api.put(`/tracking/symptoms/${today}`, { programKey, categories: selected, severity, metrics: numericMetrics, notes });
+      setSaved(`Saved securely at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`);
+      await load();
+    } catch (cause) {
+      setError((cause as Error).message || "Could not save this check-in. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const trend = history.filter(item => Number.isFinite(Number(item.severity))).slice(0, 7).reverse();
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}>
+    <Back navigation={navigation} title={config.title} />
+    <GlassCard contentStyle={{ gap: 8 }}><Badge label={programKey.replaceAll("_", " ").toUpperCase()} tone="plain" /><Muted>{config.prompt}</Muted><Muted>Today · {new Date().toLocaleDateString()}</Muted></GlassCard>
+    {error ? <Card><AlertCircle color={colors.gold} size={20} /><Text selectable style={s.cardTitle}>Check-in unavailable</Text><Muted>{error}</Muted><Button title="Try Again" onPress={load} /></Card> : null}
+    {loading ? <Card><Text selectable style={s.cardTitle}>Loading your history…</Text><Muted>Your saved check-ins will appear here.</Muted></Card> : null}
+    <Card><Text selectable style={s.cardTitle}>Overall symptom or concern level</Text><Muted>0 means none and 10 means the strongest level you experienced today.</Muted><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{Array.from({ length: 11 }, (_, value) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: severity === value }} onPress={() => setSeverity(value)} style={{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: severity === value ? colors.primary : colors.border, backgroundColor: severity === value ? "rgba(155,35,53,.10)" : colors.card }}><Text selectable style={{ color: severity === value ? colors.primary : colors.text, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{value}</Text></Pressable>)}</View></Card>
+    <Card><Text selectable style={s.cardTitle}>What did you notice?</Text><Muted>Select every item that applies today.</Muted>{config.categories.map(category => {
+      const active = selected.includes(category);
+      return <Pressable key={category} accessibilityRole="checkbox" accessibilityState={{ checked: active }} onPress={() => setSelected(current => active ? current.filter(item => item !== category) : [...current, category])} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderTopColor: colors.divider }}><View style={{ width: 23, height: 23, borderRadius: 7, borderWidth: 1.5, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primary : "transparent", alignItems: "center", justifyContent: "center" }}>{active ? <Check color="white" size={15} /> : null}</View><Text selectable style={{ color: colors.text, flex: 1, fontWeight: "700" }}>{category}</Text></Pressable>;
+    })}</Card>
+    {config.metrics.length ? <Card><Text selectable style={s.cardTitle}>Optional measurements</Text><Muted>Only enter values you measured. Yuktha will not estimate missing data.</Muted>{config.metrics.map(metric => <View key={metric.key} style={{ gap: 6 }}><Text selectable style={{ color: colors.text, fontWeight: "700" }}>{metric.label} ({metric.unit})</Text><Field value={metrics[metric.key] || ""} onChangeText={value => setMetrics(current => ({ ...current, [metric.key]: value }))} keyboardType="decimal-pad" placeholder={`${metric.min}–${metric.max}`} /></View>)}{metricError ? <Text selectable style={{ color: colors.primary }}>{metricError}</Text> : null}</Card> : null}
+    <Card><Text selectable style={s.cardTitle}>Notes</Text><Field value={notes} onChangeText={setNotes} multiline maxLength={500} placeholder="Context such as meals, sleep, medication or possible triggers" /><Muted>{notes.length}/500</Muted></Card>
+    <Button title={saving ? "Saving…" : "Save Today’s Check-in"} disabled={saving || Boolean(metricError)} onPress={save} />
+    {saved ? <Card><Check color={colors.green} size={20} /><Text selectable style={s.cardTitle}>{saved}</Text></Card> : null}
+    <Card><View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><TrendingUp color={colors.primary} size={20} /><Text selectable style={s.cardTitle}>Recent concern trend</Text></View>{trend.length ? <><View style={{ height: 130, flexDirection: "row", alignItems: "flex-end", gap: 8, paddingTop: 12 }}>{trend.map(item => <View key={item.date} style={{ flex: 1, alignItems: "center", gap: 5 }}><Text selectable style={{ color: colors.text, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{item.severity}</Text><View style={{ width: "80%", minHeight: 4, height: Math.max(4, Number(item.severity) * 8), borderRadius: 8, backgroundColor: colors.primary }} /><Text selectable style={{ color: colors.faint, fontSize: 10 }}>{String(item.date).slice(5)}</Text></View>)}</View><Muted>Shows only your saved 0–10 check-ins. It is not a clinical risk chart.</Muted></> : <Muted>No trend yet. Save check-ins on different days to build a real history.</Muted>}</Card>
+    <Card><ShieldCheck color={colors.green} size={20} /><Text selectable style={s.cardTitle}>Safety</Text><Muted>Tracking supports pattern review and does not diagnose a condition. Seek qualified care for severe, sudden or concerning symptoms.</Muted></Card>
+  </ScrollView></SafeAreaView></Screen>;
 }
 
 function SearchScreen({ navigation }: NavProps) {
