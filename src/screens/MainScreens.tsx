@@ -74,7 +74,7 @@ export function HomeScreen({ navigation }: any) {
   const setup = [
     { label: "Complete your health assessment", done: Boolean(user?.profile?.onboarding?.completed), action: () => navigation.navigate("ProgramLanding", { programKey }) },
     { label: "Connect a health device", done: Boolean(health?.capturedAt), action: () => utility("devices") },
-    { label: "Create your first reminder", done: Boolean(dashboardAdherence?.total), action: () => navigation.navigate("AddReminder") },
+    { label: "Create your first reminder", done: Boolean(dashboardAdherence?.activeReminders), action: () => navigation.navigate("AddReminder") },
     { label: "Choose your wellness plan", done: Boolean(subscription), action: () => navigation.navigate("Programs") }
   ];
   const setupDone = setup.filter(item => item.done).length;
@@ -125,10 +125,85 @@ export function TrackScreen({ navigation }: any) {
   const [reminders, setReminders] = useState<any[]>([]);
   const [adherence, setAdherence] = useState<any>(null);
   const [today, setToday] = useState<Record<string, string>>({});
-  const load = async () => { try { const [rows, summary] = await Promise.all([api.get<any[]>("/tracking/reminders"), api.get<any>("/tracking/reminders/adherence")]); setReminders(rows); setAdherence(summary); const date = new Date().toISOString().slice(0, 10); setToday(Object.fromEntries((summary.checkIns || []).filter((x: any) => x.date === date).map((x: any) => [x.reminderId, x.status]))); } catch { setReminders(DEMO_MODE ? demoReminders : []); } };
+  const [effort, setEffort] = useState<Record<string, "minimum" | "target" | "stretch">>({});
+  const localDate = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+  const load = async () => {
+    try {
+      const [rows, summary] = await Promise.all([
+        api.get<any[]>("/tracking/reminders"),
+        api.get<any>("/tracking/reminders/adherence?days=7")
+      ]);
+      setReminders(rows);
+      setAdherence(summary);
+      setToday(Object.fromEntries(
+        (summary.checkIns || [])
+          .filter((item: any) => item.date === localDate())
+          .map((item: any) => [`${item.reminderId}@${item.occurrenceKey || item.scheduledTime || "daily"}`, item.status])
+      ));
+    } catch {
+      setReminders(DEMO_MODE ? demoReminders : []);
+    }
+  };
   useEffect(() => { const unsubscribe = navigation.addListener("focus", () => void load()); return unsubscribe; }, [navigation]);
-  const checkIn = async (id: string, status: "taken" | "skipped") => { try { await api.post(`/tracking/reminders/${id}/check-in`, { status }); await load(); } catch (error) { Alert.alert("Could not update reminder", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Track</Title><Muted>Symptoms, meals and daily medication</Muted></View><Pressable hitSlop={12} onPress={() => navigation.getParent()?.navigate("AddReminder")}><Text style={s.add}>+ Add</Text></Pressable></View>{adherence ? <View style={{ paddingHorizontal: spacing.lg }}><GlassCard><View style={s.iconTitle}><Activity color={colors.green} /><Text style={s.cardTitle}>{adherence.adherencePct}% adherence</Text></View><Muted>{adherence.taken} taken - {adherence.skipped} skipped in {adherence.days} days</Muted></GlassCard></View> : null}<View style={s.quickGridPadded}><Quick icon={ClipboardList} label="Symptoms" onPress={() => navigation.getParent()?.navigate("Utility", { type: "symptoms" })} /><Quick icon={Camera} label="Food AI" onPress={() => navigation.getParent()?.navigate("Utility", { type: "camera" })} /></View><FlatList data={reminders} keyExtractor={x => x._id} contentContainerStyle={s.list} ListEmptyComponent={<Card><Text style={s.cardTitle}>No reminders yet</Text><Muted>Add supplements and medication to build a consistent routine.</Muted></Card>} renderItem={({ item }) => <Card><Text style={s.cardTitle}>{item.supplementName}</Text><Muted>{item.dosageAmount} {item.dosageUnit} - {item.timesOfDay?.join(", ")} - {item.alertsEnabled === false ? "alerts off" : "alerts on"}</Muted><View style={s.row}><Pressable onPress={() => checkIn(item._id, "taken")}><Text style={s.add}>{today[item._id] === "taken" ? "Taken today" : "Mark Taken"}</Text></Pressable><Pressable onPress={() => checkIn(item._id, "skipped")}><Text style={s.add}>{today[item._id] === "skipped" ? "Skipped today" : "Skip"}</Text></Pressable><Pressable onPress={() => navigation.getParent()?.navigate("Utility", { type: "reminder-edit", reminder: item })}><Text style={s.add}>Manage</Text></Pressable></View></Card>} /></SafeAreaView></Screen>;
+  const checkIn = async (item: any, scheduledTime: string, status: "done" | "taken" | "skipped" | "snoozed", skipReason?: string) => {
+    const key = `${item._id}@${scheduledTime}`;
+    try {
+      await api.post(`/tracking/reminders/${item._id}/check-in`, {
+        status,
+        occurrenceKey: scheduledTime,
+        scheduledTime,
+        ...(status === "done" && { effortLevel: effort[key] || "target" }),
+        ...(skipReason && { skipReason }),
+        ...(status === "snoozed" && { snoozedUntil: new Date(Date.now() + 15 * 60_000).toISOString() })
+      });
+      await load();
+    } catch (error) {
+      Alert.alert("Could not update reminder", (error as Error).message);
+    }
+  };
+  const reportUnsafe = async (item: any, time: string) => {
+    await checkIn(item, time, "skipped", "not_safe");
+    Alert.alert(
+      "Your safety comes first",
+      "Pause this activity or treatment action and contact your qualified clinician for advice. For severe or sudden symptoms such as chest pain, fainting or severe breathlessness, seek urgent medical help.",
+      [{ text: "OK" }]
+    );
+  };
+  const skip = (item: any, time: string) => Alert.alert("What got in the way?", "This helps Yuktha improve the plan without judging you.", [
+    { text: "Busy", onPress: () => void checkIn(item, time, "skipped", "busy") },
+    { text: "Tired", onPress: () => void checkIn(item, time, "skipped", "tired") },
+    { text: "Timing", onPress: () => void checkIn(item, time, "skipped", "timing") },
+    { text: "Didn’t feel safe", style: "destructive", onPress: () => void reportUnsafe(item, time) },
+    { text: "Cancel", style: "cancel" }
+  ]);
+  return <Screen><SafeAreaView style={{ flex: 1 }}>
+    <View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Daily rhythm</Title><Muted>Lifestyle, nutrition, treatment and monitoring</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Add reminder" hitSlop={12} onPress={() => navigation.getParent()?.navigate("AddReminder")}><Text style={s.add}>+ Add</Text></Pressable></View>
+    {adherence ? <View style={{ paddingHorizontal: spacing.lg }}><GlassCard><View style={s.iconTitle}><Activity color={colors.green} /><Text selectable style={s.cardTitle}>{adherence.adherencePct}% consistency</Text></View><Muted>{adherence.completed || 0} of {adherence.scheduled || 0} eligible occurrences completed in {adherence.days} days</Muted></GlassCard></View> : null}
+    <View style={s.quickGridPadded}><Quick icon={ClipboardList} label="Symptoms" onPress={() => navigation.getParent()?.navigate("Utility", { type: "symptoms" })} /><Quick icon={Camera} label="Food AI" onPress={() => navigation.getParent()?.navigate("Utility", { type: "camera" })} /></View>
+    <FlatList contentInsetAdjustmentBehavior="automatic" data={reminders} keyExtractor={item => item._id} contentContainerStyle={s.list}
+      ListEmptyComponent={<Card><Text selectable style={s.cardTitle}>No reminders yet</Text><Muted>Add one small, realistic action to begin your routine.</Muted></Card>}
+      renderItem={({ item }) => <Card>
+        <Text selectable style={s.cardTitle}>{item.title || item.supplementName}</Text>
+        <Muted>{String(item.category || "treatment").toUpperCase()} · {item.actionText || `${item.dosageAmount || ""} ${item.dosageUnit || ""}`.trim()}</Muted>
+        {item.treatmentLocked ? <Text selectable style={s.date}>Clinician-managed treatment details</Text> : null}
+        {(item.timesOfDay || []).map((time: string) => {
+          const key = `${item._id}@${time}`;
+          const status = today[key];
+          const hasLevels = item.actionMinimum || item.actionTarget || item.actionStretch;
+          return <View key={time} style={s.occurrence}>
+            <View style={s.row}><Text selectable style={s.occurrenceTime}>{time}</Text><Text selectable style={s.date}>{status ? status.replaceAll("_", " ") : "Pending"}</Text></View>
+            {hasLevels && item.category !== "treatment" ? <View style={s.effortRow}>{(["minimum", "target", "stretch"] as const).map(level => item[`action${level[0].toUpperCase()}${level.slice(1)}`] ? <Pressable key={level} accessibilityRole="button" onPress={() => setEffort(current => ({ ...current, [key]: level }))} style={[s.effortPill, (effort[key] || "target") === level && s.effortPillActive]}><Text style={s.effortText}>{level}</Text></Pressable> : null)}</View> : null}
+            <View style={s.occurrenceActions}>
+              <Pressable accessibilityRole="button" onPress={() => checkIn(item, time, item.category === "treatment" ? "taken" : "done")}><Text style={s.add}>{status === "done" || status === "taken" ? "Completed" : "Complete"}</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => checkIn(item, time, "snoozed")}><Text style={s.add}>Snooze 15m</Text></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => skip(item, time)}><Text style={s.add}>Skip</Text></Pressable>
+            </View>
+          </View>;
+        })}
+        <Pressable accessibilityRole="button" onPress={() => navigation.getParent()?.navigate("Utility", { type: "reminder-edit", reminder: item })}><Text style={s.add}>Manage reminder</Text></Pressable>
+      </Card>}
+    />
+  </SafeAreaView></Screen>;
 }
 
 export function ProfileScreen() {
@@ -177,4 +252,11 @@ const s = StyleSheet.create({
   ,iconTitle: { flexDirection: "row", alignItems: "center", gap: 9, marginBottom: 4 }
   ,guidanceTitle: { color: colors.primary, fontWeight: "800", marginTop: 10, marginBottom: 3 }
   ,disclaimer: { color: colors.faint, fontSize: 10, lineHeight: 14, marginTop: 12 }
+  ,occurrence: { gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.divider }
+  ,occurrenceTime: { color: colors.text, fontSize: 16, fontWeight: "900", fontVariant: ["tabular-nums"] }
+  ,occurrenceActions: { flexDirection: "row", flexWrap: "wrap", gap: 18, alignItems: "center" }
+  ,effortRow: { flexDirection: "row", gap: 8 }
+  ,effortPill: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }
+  ,effortPillActive: { borderColor: colors.green, backgroundColor: "rgba(45,143,114,.12)" }
+  ,effortText: { color: colors.text, fontSize: 11, fontWeight: "800", textTransform: "capitalize" }
 });

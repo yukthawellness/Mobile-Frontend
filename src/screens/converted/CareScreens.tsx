@@ -522,15 +522,28 @@ function DataControlsScreen({ navigation }: NavProps) {
 
 function ReminderManageScreen({ navigation, route }: NavProps) {
   const item: any = route?.params?.reminder || {};
-  const [name, setName] = useState(item.supplementName || "");
+  const [name, setName] = useState(item.title || item.supplementName || "");
+  const [action, setAction] = useState(item.actionText || "");
   const [amount, setAmount] = useState(String(item.dosageAmount || ""));
   const [unit, setUnit] = useState(item.dosageUnit || "mg");
   const [time, setTime] = useState(item.timesOfDay?.[0] || "08:00");
   const [relation, setRelation] = useState(item.relationToMeal || "none");
   const [alerts, setAlerts] = useState(item.alertsEnabled !== false);
-  const save = async () => { try { await api.patch(`/tracking/reminders/${item._id}`, { supplementName: name, dosageAmount: Number(amount), dosageUnit: unit, timesOfDay: [time], relationToMeal: relation, alertsEnabled: alerts, timezone: item.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata" }); navigation.goBack(); } catch (error) { Alert.alert("Could not update reminder", (error as Error).message); } };
+  const locked = Boolean(item.treatmentLocked);
+  const save = async () => {
+    try {
+      await api.patch(`/tracking/reminders/${item._id}`, {
+        title: name, actionText: action, timesOfDay: [time], relationToMeal: relation, alertsEnabled: alerts,
+        timezone: item.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata",
+        ...(!locked && item.category === "treatment" ? { supplementName: name, dosageAmount: Number(amount), dosageUnit: unit } : {})
+      });
+      navigation.goBack();
+    } catch (error) {
+      Alert.alert("Could not update reminder", (error as Error).message);
+    }
+  };
   const remove = () => Alert.alert("Delete reminder?", name, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: async () => { await api.delete(`/tracking/reminders/${item._id}`); navigation.goBack(); } }]);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Manage Reminder" /><Field value={name} onChangeText={setName} placeholder="Medication or supplement" /><Field value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Dosage" /><Field value={unit} onChangeText={setUnit} placeholder="Unit" /><Field value={time} onChangeText={setTime} placeholder="Time (HH:mm)" />{["before", "with", "after", "none"].map(value => <RowButton key={value} title={`${value[0].toUpperCase()}${value.slice(1)} meal`} subtitle={relation === value ? "Selected" : "Tap to select"} onPress={() => setRelation(value)} />)}<RowButton title="Reminder alert" subtitle={alerts ? "Enabled" : "Disabled"} onPress={() => setAlerts(value => !value)} /><Button title="Save Changes" onPress={save} /><Button title="Delete Reminder" onPress={remove} /></ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}><Back navigation={navigation} title="Manage Reminder" />{locked ? <Card><ShieldCheck color={colors.green} size={20} /><Text selectable style={s.cardTitle}>Clinician-managed treatment</Text><Muted>Dose and treatment details are protected. You can change alert timing or report a concern.</Muted></Card> : null}<Field value={name} onChangeText={setName} editable={!locked} placeholder="Reminder title" /><Field value={action} onChangeText={setAction} placeholder="Reminder action" />{item.category === "treatment" ? <><Field value={amount} onChangeText={setAmount} editable={!locked} keyboardType="decimal-pad" placeholder="Dosage" /><Field value={unit} onChangeText={setUnit} editable={!locked} placeholder="Unit" /></> : null}<Field value={time} onChangeText={setTime} placeholder="Time (HH:mm)" />{["before", "with", "after", "none"].map(value => <RowButton key={value} title={`${value[0].toUpperCase()}${value.slice(1)} meal`} subtitle={relation === value ? "Selected" : "Tap to select"} onPress={() => setRelation(value)} />)}<RowButton title="Reminder alert" subtitle={alerts ? "Enabled" : "Disabled"} onPress={() => setAlerts(value => !value)} /><Button title="Save Changes" onPress={save} /><Button title="Delete Reminder" onPress={remove} /></ScrollView></SafeAreaView></Screen>;
 }
 
 function EmergencyContactScreen({ navigation }: NavProps) {

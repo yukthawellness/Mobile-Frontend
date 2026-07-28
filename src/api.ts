@@ -2,7 +2,7 @@ import { secureStorage } from "./secureStorage";
 
 const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 const API_URL = process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? "http://10.0.2.2:4000/api/v1" : "");
-console.log("[API] Initialized with API_URL:", API_URL);
+const API_TIMEOUT_MS = Math.min(Math.max(Number(process.env.EXPO_PUBLIC_API_TIMEOUT_MS) || 20_000, 5_000), 60_000);
 type Envelope<T> = { success: boolean; data: T; error?: { code: string; message: string } };
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
@@ -15,20 +15,27 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
     return {} as T;
   }
   try {
-    console.log(`[API] Fetching ${init.method || "GET"} ${API_URL}${path}`);
     const accessToken = await secureStorage.getItemAsync("accessToken");
-    const response = await fetch(`${API_URL}${path}`, { ...init, headers: { "Content-Type": "application/json", ...(accessToken && { Authorization: `Bearer ${accessToken}` }), ...init.headers } });
-    console.log(`[API] Response status: ${response.status}`);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}${path}`, {
+        ...init,
+        signal: controller.signal,
+        headers: { Accept: "application/json", "Content-Type": "application/json", ...(accessToken && { Authorization: `Bearer ${accessToken}` }), ...init.headers }
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
     if (response.status === 401 && retry && await refreshOnce()) return request<T>(path, init, false);
-    const body = await response.json() as Envelope<T>;
-    if (!response.ok || !body.success) throw new Error(body.error?.message || "Request failed");
+    const body = await response.json().catch(() => null) as Envelope<T> | null;
+    if (!response.ok || !body?.success) throw new Error(body?.error?.message || `Request failed (${response.status})`);
     return body.data;
   } catch (e) {
-    console.error("[API] Error details:", JSON.stringify(e, Object.getOwnPropertyNames(e)));
-    console.error("[API] Error message:", (e as any)?.message);
-    console.error("[API] Error name:", (e as any)?.name);
+    if ((e as Error)?.name === "AbortError") throw new Error("The server took too long to respond. Please try again.");
     if (e instanceof Error) throw e;
-    throw new Error("Network request failed. Please check your connection and API URL: " + API_URL);
+    throw new Error("Network request failed. Please check your connection and try again.");
   }
 }
 async function refresh() { const token = await secureStorage.getItemAsync("refreshToken"); if (!token) return false; try { const data = await request<{accessToken:string;refreshToken:string}>("/auth/refresh", { method:"POST", body:JSON.stringify({refreshToken:token}) }, false); await saveTokens(data); return true; } catch { await clearTokens(); return false; } }

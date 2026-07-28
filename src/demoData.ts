@@ -28,9 +28,9 @@ export const demoExperts = [
 ];
 
 export const demoReminders = [
-  { _id: "demo-rem-1", supplementName: "Myo-Inositol Blend", dosageAmount: 2, dosageUnit: "scoop", timesOfDay: ["08:00", "20:00"] },
-  { _id: "demo-rem-2", supplementName: "Vitamin D3 + K2", dosageAmount: 5000, dosageUnit: "IU", timesOfDay: ["13:00"] },
-  { _id: "demo-rem-3", supplementName: "Magnesium Glycinate", dosageAmount: 200, dosageUnit: "mg", timesOfDay: ["22:00"] }
+  { _id: "demo-rem-1", title: "Post-lunch movement", category: "lifestyle", habitType: "movement", actionText: "Take a comfortable walk, if it feels safe today.", actionMinimum: "Walk for 5 minutes.", actionTarget: "Walk for 10 minutes.", actionStretch: "Walk for 20 minutes.", timesOfDay: ["14:00"], alertsEnabled: true },
+  { _id: "demo-rem-2", title: "Build a balanced meal", category: "nutrition", habitType: "meal", actionText: "Include protein, vegetables and a high-fibre carbohydrate.", timesOfDay: ["12:45"], alertsEnabled: true },
+  { _id: "demo-rem-3", title: "Clinician-prescribed vitamin D", supplementName: "Vitamin D3", category: "treatment", habitType: "nutrient", actionText: "Follow the dose in your care plan.", dosageAmount: 1000, dosageUnit: "IU", timesOfDay: ["13:00"], alertsEnabled: true, treatmentLocked: true }
 ];
 
 export const demoNotifications = [
