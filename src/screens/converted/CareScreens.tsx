@@ -11,6 +11,7 @@ import { Badge, Button, Card, Field, GlassCard, Header, Muted, RowButton, Screen
 import { demoExperts, demoProducts, demoTests } from "../../demoData";
 import { localChat, localFoodAnalysis } from "../../healthLogic";
 import { connectNativeHealthSource, joinAgoraRoom, registerPushNotifications } from "../../integrations";
+import { openPublicPolicy, PUBLIC_POLICIES } from "../../legal";
 import { colors } from "../../theme";
 import { uploadMealPhoto, UploadedImage } from "../../uploads";
 import { Back, NavProps, styles as s } from "./screenShared";
@@ -232,13 +233,14 @@ function HelpScreen({ navigation }: NavProps) {
 }
 
 function PoliciesScreen({ navigation }: NavProps) {
-  const [items, setItems] = useState<any[]>([]);
-  const [selected, setSelected] = useState<any>(null);
-  useEffect(() => { api.get<any[]>("/policies").then(setItems).catch(() => setItems([])); }, []);
-  const open = async (key: string) => {
-    try { setSelected(await api.get(`/policies/${key}`)); } catch { setSelected(null); }
+  const open = async (policy: (typeof PUBLIC_POLICIES)[number]) => {
+    try {
+      await openPublicPolicy(policy);
+    } catch (error) {
+      Alert.alert("Could not open policy", (error as Error).message);
+    }
   };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Privacy & Terms" /><Muted>Draft policy documents. Legal review is required before production launch.</Muted>{items.map(item => <RowButton key={item.key} title={item.title} subtitle={`Version ${item.version}`} onPress={() => open(item.key)} />)}{selected ? <Card><Text style={s.cardTitle}>{selected.title}</Text><Muted>{selected.summary}</Muted>{selected.sections?.map((row: string[]) => <View key={row[0]} style={{ marginTop: 10 }}><Text style={s.white}>{row[0]}</Text><Muted>{row[1]}</Muted></View>)}<Muted>{selected.disclaimer}</Muted></Card> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}><Back navigation={navigation} title="Legal & Policies" /><Muted>Review the current public policies on yuktha.com. Links open securely in your browser.</Muted>{PUBLIC_POLICIES.map(policy => <RowButton key={policy.key} title={policy.title} subtitle={policy.description} onPress={() => void open(policy)} />)}</ScrollView></SafeAreaView></Screen>;
 }
 
 function PartnerSharingScreen({ navigation }: NavProps) {
