@@ -30,15 +30,16 @@ export function HomeScreen({ navigation }: any) {
   const loadDashboard = async (syncDevice = false) => {
     setLoadError("");
     if (syncDevice) await syncHealthData().catch(() => undefined);
+    const get = syncDevice ? api.getFresh : api.get;
     const results = await Promise.allSettled([
-      api.get<any[]>("/subscriptions"),
-      api.get<any>("/ai/capabilities"),
-      api.get<any>("/ai/insight?programKey=pcos"),
-      api.get<any[]>("/programs"),
-      api.get<any[]>("/store/products"),
-      api.get<any>("/tracking/reminders/adherence"),
-      api.get<any[]>("/telehealth/appointments"),
-      api.get<any>("/devices/health/summary")
+      get<any[]>("/subscriptions"),
+      get<any>("/ai/capabilities"),
+      get<any>("/ai/insight?programKey=pcos"),
+      get<any[]>("/programs"),
+      get<any[]>("/store/products"),
+      get<any>("/tracking/reminders/adherence"),
+      get<any[]>("/telehealth/appointments"),
+      get<any>("/devices/health/summary")
     ]);
     if (results[0].status === "fulfilled") {
       const active = results[0].value.find(row => row.status === "active" && (!row.currentPeriodEnd || new Date(row.currentPeriodEnd) > new Date())) || null;

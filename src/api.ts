@@ -4,6 +4,48 @@ const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 const API_URL = process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? "http://10.0.2.2:4000/api/v1" : "");
 const API_TIMEOUT_MS = Math.min(Math.max(Number(process.env.EXPO_PUBLIC_API_TIMEOUT_MS) || 20_000, 5_000), 60_000);
 type Envelope<T> = { success: boolean; data: T; error?: { code: string; message: string } };
+type CacheEntry = { expiresAt: number; value: unknown };
+
+const responseCache = new Map<string, CacheEntry>();
+const inFlightGets = new Map<string, Promise<unknown>>();
+let cacheGeneration = 0;
+let accessToken: string | null | undefined;
+let accessTokenPromise: Promise<string | null> | null = null;
+
+function getAccessToken() {
+  if (accessToken !== undefined) return Promise.resolve(accessToken);
+  if (!accessTokenPromise) {
+    accessTokenPromise = secureStorage.getItemAsync("accessToken")
+      .then(token => {
+        accessToken = token;
+        return token;
+      })
+      .finally(() => { accessTokenPromise = null; });
+  }
+  return accessTokenPromise;
+}
+
+function resetRequestState(token: string | null) {
+  accessToken = token;
+  accessTokenPromise = null;
+  cacheGeneration += 1;
+  responseCache.clear();
+  inFlightGets.clear();
+}
+
+function cacheTtlFor(path: string) {
+  if (/^\/(programs|store\/products|diagnostics\/tests|telehealth\/experts|partners)(\/|$|\?)/.test(path)) return 5 * 60_000;
+  if (/^\/(notifications|tracking)(\/|$|\?)/.test(path)) return 10_000;
+  if (path === "/users/me" || path.startsWith("/users/me?")) return 0;
+  return 30_000;
+}
+
+function invalidateForMutation(path: string) {
+  cacheGeneration += 1;
+  const namespace = `/${path.split("/").filter(Boolean)[0] || ""}`;
+  for (const key of responseCache.keys()) if (key.startsWith(namespace)) responseCache.delete(key);
+  for (const key of inFlightGets.keys()) if (key.startsWith(namespace)) inFlightGets.delete(key);
+}
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
   if (!API_URL && !DEMO_MODE) {
@@ -15,7 +57,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
     return {} as T;
   }
   try {
-    const accessToken = await secureStorage.getItemAsync("accessToken");
+    const currentAccessToken = await getAccessToken();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
     let response: Response;
@@ -23,7 +65,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
       response = await fetch(`${API_URL}${path}`, {
         ...init,
         signal: controller.signal,
-        headers: { Accept: "application/json", "Content-Type": "application/json", ...(accessToken && { Authorization: `Bearer ${accessToken}` }), ...init.headers }
+        headers: { Accept: "application/json", "Content-Type": "application/json", ...(currentAccessToken && { Authorization: `Bearer ${currentAccessToken}` }), ...init.headers }
       });
     } finally {
       clearTimeout(timeout);
@@ -44,10 +86,48 @@ function refreshOnce() {
   if (!refreshPromise) refreshPromise = refresh().finally(() => { refreshPromise = null; });
   return refreshPromise;
 }
-export async function saveTokens(tokens:{accessToken:string;refreshToken:string}) { await Promise.all([secureStorage.setItemAsync("accessToken",tokens.accessToken),secureStorage.setItemAsync("refreshToken",tokens.refreshToken)]); }
-export async function clearTokens() { await Promise.all([secureStorage.deleteItemAsync("accessToken"),secureStorage.deleteItemAsync("refreshToken")]); }
+export async function saveTokens(tokens:{accessToken:string;refreshToken:string}) {
+  await Promise.all([secureStorage.setItemAsync("accessToken",tokens.accessToken),secureStorage.setItemAsync("refreshToken",tokens.refreshToken)]);
+  resetRequestState(tokens.accessToken);
+}
+export async function clearTokens() {
+  resetRequestState(null);
+  await Promise.all([secureStorage.deleteItemAsync("accessToken"),secureStorage.deleteItemAsync("refreshToken")]);
+}
+
+async function cachedGet<T>(path: string, fresh = false): Promise<T> {
+  const now = Date.now();
+  const ttl = cacheTtlFor(path);
+  const cached = responseCache.get(path);
+  if (!fresh && cached && cached.expiresAt > now) return cached.value as T;
+
+  const existing = inFlightGets.get(path);
+  if (existing) return existing as Promise<T>;
+
+  const generation = cacheGeneration;
+  const pending = request<T>(path)
+    .then(value => {
+      if (ttl > 0 && generation === cacheGeneration) responseCache.set(path, { expiresAt: Date.now() + ttl, value });
+      return value;
+    })
+    .finally(() => {
+      if (inFlightGets.get(path) === pending) inFlightGets.delete(path);
+    });
+  inFlightGets.set(path, pending);
+  return pending;
+}
+
+async function mutate<T>(path: string, init: RequestInit) {
+  const result = await request<T>(path, init);
+  invalidateForMutation(path);
+  return result;
+}
+
 export const api = {
-  get:<T>(p:string)=>request<T>(p), post:<T>(p:string,b?:unknown)=>request<T>(p,{method:"POST",body:JSON.stringify(b||{})}),
-  patch:<T>(p:string,b:unknown)=>request<T>(p,{method:"PATCH",body:JSON.stringify(b)}), put:<T>(p:string,b:unknown)=>request<T>(p,{method:"PUT",body:JSON.stringify(b)}),
-  delete:<T>(p:string,b?:unknown)=>request<T>(p,{method:"DELETE",...(b === undefined ? {} : {body:JSON.stringify(b)})})
+  get: <T>(path: string) => cachedGet<T>(path),
+  getFresh: <T>(path: string) => cachedGet<T>(path, true),
+  post: <T>(path: string, body?: unknown) => mutate<T>(path, { method: "POST", body: JSON.stringify(body || {}) }),
+  patch: <T>(path: string, body: unknown) => mutate<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
+  put: <T>(path: string, body: unknown) => mutate<T>(path, { method: "PUT", body: JSON.stringify(body) }),
+  delete: <T>(path: string, body?: unknown) => mutate<T>(path, { method: "DELETE", ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 };

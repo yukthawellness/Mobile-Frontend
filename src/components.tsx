@@ -10,13 +10,12 @@ export function Screen({ children }:PropsWithChildren) { return <LinearGradient 
 export function Card({children,style}:PropsWithChildren<ViewProps>){return <View style={[styles.card,style]}>{children}</View>}
 export function GlassCard({ children, style, contentStyle, intensity = 32, ...props }: PropsWithChildren<ViewProps & { contentStyle?: StyleProp<ViewStyle>; intensity?: number }>) {
   return <View {...props} style={[styles.glassShell, style]}>
-    <BlurView
+    {Platform.OS !== "android" ? <BlurView
       tint="systemUltraThinMaterialLight"
       intensity={intensity}
-      experimentalBlurMethod={Platform.OS === "android" ? "dimezisBlurView" : undefined}
       blurReductionFactor={3}
       style={StyleSheet.absoluteFill}
-    />
+    /> : null}
     <LinearGradient pointerEvents="none" colors={["rgba(255,255,255,0.74)", "rgba(234,246,243,0.48)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
     <View style={[styles.glassContent, contentStyle]}>{children}</View>
   </View>;

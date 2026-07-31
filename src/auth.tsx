@@ -1,4 +1,4 @@
-import React, { createContext, PropsWithChildren, useContext, useEffect, useState } from "react";
+import React, { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { secureStorage } from "./secureStorage";
 import { api, clearTokens, saveTokens } from "./api";
 
@@ -28,24 +28,24 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const demoMode = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
-  const reload = async () => setUser(await api.get<User>("/users/me"));
+  const reload = useCallback(async () => setUser(await api.getFresh<User>("/users/me")), []);
 
   useEffect(() => {
     secureStorage.getItemAsync("accessToken").then(token => token ? reload().catch(clearTokens) : null).finally(() => setLoading(false));
   }, []);
 
-  const accept = async (data: { user: User; accessToken: string; refreshToken: string }) => {
+  const accept = useCallback(async (data: { user: User; accessToken: string; refreshToken: string }) => {
     await saveTokens(data);
     setUser(data.user);
-  };
+  }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string) => {
     if (demoMode && !process.env.EXPO_PUBLIC_API_URL) { setUser({ ...demoUser, email: email || demoUser.email }); return; }
     try { await accept(await api.post("/auth/login", { email, password })); }
     catch (error) { if (!demoMode) throw error; setUser({ ...demoUser, email: email || demoUser.email }); }
-  };
+  }, [accept, demoMode]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     const [refreshToken, pushToken] = await Promise.all([
       secureStorage.getItemAsync("refreshToken"),
       secureStorage.getItemAsync("pushToken")
@@ -58,14 +58,19 @@ export function AuthProvider({ children }: PropsWithChildren) {
       await Promise.all([clearTokens(), secureStorage.deleteItemAsync("pushToken")]);
       setUser(null);
     }
-  };
+  }, []);
 
-  const guestLogin = async () => {
+  const guestLogin = useCallback(async () => {
     if (demoMode && !process.env.EXPO_PUBLIC_API_URL) { setUser({ ...demoUser, id: "demo-guest", email: "", profile: { ...demoUser.profile, name: "Guest" } }); return; }
     await accept(await api.post("/auth/guest"));
-  };
+  }, [accept, demoMode]);
 
-  return <AuthContext.Provider value={{ user, loading, reload, login, guestLogin, verifyOtp: async (identifier, code) => accept(await api.post("/auth/otp/verify", { identifier, code, purpose: "login" })), logout }}>{children}</AuthContext.Provider>;
+  const verifyOtp = useCallback(async (identifier: string, code: string) => {
+    await accept(await api.post("/auth/otp/verify", { identifier, code, purpose: "login" }));
+  }, [accept]);
+  const value = useMemo(() => ({ user, loading, reload, login, guestLogin, verifyOtp, logout }), [user, loading, reload, login, guestLogin, verifyOtp, logout]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);

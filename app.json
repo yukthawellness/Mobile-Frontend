@@ -15,6 +15,7 @@
     },
     "newArchEnabled": true,
     "ios": {
+      "icon": "./assets/AppIcon.icon",
       "supportsTablet": false,
       "bundleIdentifier": "com.yuktha.health",
       "buildNumber": "1",
@@ -34,7 +35,8 @@
       "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFF4F1"
+        "monochromeImage": "./assets/notification-icon.png",
+        "backgroundColor": "#FFFFFF"
       },
       "permissions": [
         "CAMERA",
@@ -102,9 +104,6 @@
       "output": "single",
       "favicon": "./assets/icon.png"
     },
-    "assetBundlePatterns": [
-      "assets/**/*"
-    ],
     "extra": {
       "releaseChannel": "production",
       "eas": {

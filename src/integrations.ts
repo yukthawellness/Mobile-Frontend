@@ -13,7 +13,9 @@ async function getNotificationsModule() {
   }
 }
 
-setTimeout(async () => {
+let notificationHandlerConfigured = false;
+async function ensureNotificationHandler() {
+  if (notificationHandlerConfigured) return;
   const Notifications = await getNotificationsModule();
   if (Notifications) {
     try {
@@ -25,11 +27,12 @@ setTimeout(async () => {
           shouldShowList: true
         })
       });
+      notificationHandlerConfigured = true;
     } catch (e) {
       console.warn("Could not set notification handler:", e);
     }
   }
-}, 0);
+}
 
 export async function registerPushNotifications() {
   if (Constants.appOwnership === "expo") {
@@ -40,6 +43,7 @@ export async function registerPushNotifications() {
     return { ok: false, status: "Notifications module not available on this device." };
   }
   try {
+    await ensureNotificationHandler();
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("health-alerts", { name: "Health alerts", importance: Notifications.AndroidImportance.MAX, vibrationPattern: [0, 250, 250, 250] });
       await Notifications.setNotificationChannelAsync("health-insights", { name: "Health insights", importance: Notifications.AndroidImportance.DEFAULT });
@@ -52,6 +56,9 @@ export async function registerPushNotifications() {
     const projectId = process.env.EXPO_PUBLIC_EAS_PROJECT_ID || Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId;
     if (!projectId) return { ok: false, status: "Set EXPO_PUBLIC_EAS_PROJECT_ID or extra.eas.projectId before registering push." };
     const token = await Notifications.getExpoPushTokenAsync({ projectId });
+    if (await secureStorage.getItemAsync("pushToken") === token.data) {
+      return { ok: true, status: "Push notifications are already registered for this device." };
+    }
     await api.post("/push/tokens", {
       token: token.data,
       platform: Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "unknown"
@@ -64,6 +71,7 @@ export async function registerPushNotifications() {
 }
 
 export async function startNotificationResponseHandling() {
+  await ensureNotificationHandler();
   const Notifications = await getNotificationsModule();
   if (!Notifications) return () => undefined;
   const open = (response: any) => {
