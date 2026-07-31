@@ -5,8 +5,16 @@ on:
     labels: [eas-preview]
 
 jobs:
+  validate_preview:
+    name: Validate SDK and app configuration
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - run: npm run verify:release
+
   build_preview:
     name: Build installable Android preview
+    needs: [validate_preview]
     type: build
     params:
       platform: android

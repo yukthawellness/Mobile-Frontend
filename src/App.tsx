@@ -3,11 +3,10 @@ import React, { useEffect } from "react";
 import { InteractionManager } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { AuthProvider } from "./src/auth";
-import { AppNavigator } from "./src/navigation/AppNavigator";
-import { startForegroundHealthSync } from "./src/healthSync";
-import { useAuth } from "./src/auth";
-import { initializeObservability, wrapApp } from "./src/observability";
+import { AuthProvider, useAuth } from "./auth";
+import { AppNavigator } from "./navigation/AppNavigator";
+import { startForegroundHealthSync } from "./healthSync";
+import { initializeObservability, wrapApp } from "./observability";
 
 initializeObservability();
 
@@ -21,7 +20,7 @@ function NativeServices() {
     const startupTask = InteractionManager.runAfterInteractions(() => {
       if (cancelled) return;
       stopHealthSync = startForegroundHealthSync();
-      void import("./src/integrations").then(async ({ registerPushNotifications, startNotificationResponseHandling }) => {
+      void import("./integrations").then(async ({ registerPushNotifications, startNotificationResponseHandling }) => {
         if (cancelled) return;
         stopNotificationHandling = await startNotificationResponseHandling();
         const result = await registerPushNotifications();

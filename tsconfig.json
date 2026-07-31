@@ -1,1 +1,1 @@
-{ "extends": "expo/tsconfig.base", "compilerOptions": { "strict": true, "allowJs": false, "baseUrl": ".", "paths": { "@/*": ["src/*"] } }, "exclude": ["src/**/*.web.ts"] }
+{ "extends": "expo/tsconfig.base", "compilerOptions": { "strict": true, "allowJs": false, "types": ["node"] }, "exclude": ["src/**/*.web.ts"] }

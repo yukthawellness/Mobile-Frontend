@@ -4,8 +4,17 @@ on:
   workflow_dispatch: {}
 
 jobs:
+  validate_release:
+    name: Validate SDK, native dependencies and store compliance
+    environment: production
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - run: npm run verify:release
+
   build_android:
     name: Build Android production bundle
+    needs: [validate_release]
     type: build
     params:
       platform: android
@@ -13,6 +22,7 @@ jobs:
 
   build_ios:
     name: Build iOS production archive
+    needs: [validate_release]
     type: build
     params:
       platform: ios

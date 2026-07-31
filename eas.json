@@ -39,6 +39,19 @@
     }
   },
   "submit": {
-    "production": {}
+    "store-test": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "completed"
+      },
+      "ios": {}
+    },
+    "production": {
+      "android": {
+        "track": "production",
+        "releaseStatus": "draft"
+      },
+      "ios": {}
+    }
   }
 }

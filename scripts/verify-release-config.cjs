@@ -30,7 +30,11 @@ function load(profile) {
 }
 
 function buildProperties(config) {
-  return config.plugins.find(plugin => Array.isArray(plugin) && plugin[0] === "expo-build-properties")[1];
+  return config.plugins.find(value => Array.isArray(value) && value[0] === "expo-build-properties")[1];
+}
+
+function plugin(config, name) {
+  return config.plugins.find(value => value === name || (Array.isArray(value) && value[0] === name));
 }
 
 const preview = load("preview");
@@ -41,6 +45,7 @@ assert.equal(buildProperties(preview).android.usesCleartextTraffic, true);
 assert.equal(preview.extra.buildProfile, "preview");
 assert.equal(buildProperties(production).android.minSdkVersion, 26);
 assert.equal(buildProperties(production).android.usesCleartextTraffic, false);
+assert.equal(buildProperties(production).ios.deploymentTarget, "16.4");
 assert.equal(production.extra.buildProfile, "production");
 assert.equal(production.android.package, "com.yuktha.health");
 assert.equal(production.ios.bundleIdentifier, "com.yuktha.health");
@@ -51,6 +56,26 @@ assert.equal(production.android.adaptiveIcon.foregroundImage, "./assets/adaptive
 assert.equal(production.android.adaptiveIcon.monochromeImage, "./assets/notification-icon.png");
 assert.equal(production.android.adaptiveIcon.backgroundColor, "#FFFFFF");
 assert.equal(production.web.favicon, "./assets/icon.png");
+assert.equal(production.experiments.reactCompiler, true);
+assert.equal(production.newArchEnabled, undefined);
+assert.equal(production.splash, undefined);
+assert.ok(plugin(production, "@sentry/react-native"));
+assert.ok(plugin(production, "expo-sharing"));
+assert.ok(plugin(production, "expo-status-bar"));
+assert.ok(plugin(production, "expo-splash-screen"));
+
+const privacy = production.ios.privacyManifests;
+assert.equal(privacy.NSPrivacyTracking, false);
+assert.deepEqual(privacy.NSPrivacyTrackingDomains, []);
+assert.deepEqual(
+  Object.fromEntries(privacy.NSPrivacyAccessedAPITypes.map(item => [item.NSPrivacyAccessedAPIType, item.NSPrivacyAccessedAPITypeReasons])),
+  {
+    NSPrivacyAccessedAPICategoryFileTimestamp: ["C617.1", "0A2A.1", "3B52.1"],
+    NSPrivacyAccessedAPICategoryDiskSpace: ["E174.1", "85F4.1"],
+    NSPrivacyAccessedAPICategoryUserDefaults: ["CA92.1"],
+    NSPrivacyAccessedAPICategorySystemBootTime: ["35F9.1"]
+  }
+);
 
 const expectedAssets = new Map([
   ["assets/icon.png", [1024, 1024]],

@@ -4,6 +4,8 @@ Production server, Firebase Hosting, TestFlight and App Store release instructio
 
 This is the standalone Expo/React Native conversion of the Yuktha Wellness web application. Every screen uses native React Native components and navigation; it is not a WebView wrapper.
 
+The native app is aligned to Expo SDK 56, React Native 0.85, React 19.2 and TypeScript 6. Use Node.js 20.19 or newer. iOS builds require Xcode 26.4 or newer and target iOS 16.4 or newer; Android builds target API 36 through Expo's SDK defaults.
+
 ## Run on mobile
 
 ```powershell
@@ -58,7 +60,17 @@ Never put `OPENAI_API_KEY` in an `EXPO_PUBLIC_` variable or the mobile app. Open
 ## Verification
 
 ```powershell
-npm.cmd run verify
-npx.cmd expo-doctor
+npm.cmd run verify:release
+npx.cmd expo-doctor@1.20.1 --verbose
 npm.cmd run export:web
 ```
+
+`verify:release` includes type checking, unit tests, SDK dependency alignment, release assets, Apple privacy-manifest reasons, approved legal URLs, and the Razorpay boundary for physical goods/bundles and private real-time 1:1 consultations. Digital and AI app functionality must not be added to that external-payment flow without a new Apple/Google billing review.
+
+The EAS workflows provide three guarded lanes:
+
+- `preview.yml`: labeled Android preview builds after validation.
+- `store-test.yml`: manual Android internal testing and iOS TestFlight submissions after approval.
+- `release.yml`: manual production store submissions after validation and explicit approval.
+
+Set `EXPO_PUBLIC_API_URL`, mobile Sentry variables, EAS credentials, APNs credentials, FCM V1 credentials, and store submission credentials in EAS environments. Do not commit them.
