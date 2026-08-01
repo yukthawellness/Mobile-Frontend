@@ -6,3 +6,12 @@ web-build/
 .env
 *.log
 .firebaserc
+*.pem
+*.p8
+*.p12
+*.jks
+*.keystore
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+firebase-adminsdk*.json

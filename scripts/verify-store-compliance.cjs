@@ -10,9 +10,40 @@ function read(relativePath) {
   return fs.readFileSync(path.join(root, relativePath), "utf8");
 }
 
+function sourceFiles(directory) {
+  return fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const absolutePath = path.join(directory, entry.name);
+    return entry.isDirectory() ? sourceFiles(absolutePath) : [absolutePath];
+  });
+}
+
 assert.equal(pkg.dependencies.expo, "~56.0.18", "Expo SDK 56 must remain pinned to the reconciled release");
 assert.equal(pkg.dependencies["react-native"], "0.85.3", "React Native must match Expo SDK 56");
 assert.equal(app.ios.privacyManifests.NSPrivacyTracking, false, "Tracking must not be declared without review");
+
+const allowedMobileEnvironment = new Set([
+  "EXPO_PUBLIC_API_URL",
+  "EXPO_PUBLIC_API_TIMEOUT_MS",
+  "EXPO_PUBLIC_DEMO_MODE",
+  "EXPO_PUBLIC_EAS_PROJECT_ID",
+  "EXPO_PUBLIC_SENTRY_DSN"
+]);
+const allowedConfigEnvironment = new Set(["EAS_BUILD_PROFILE", "GOOGLE_SERVICES_JSON"]);
+const mobileBundleFiles = [path.join(root, "index.js"), ...sourceFiles(path.join(root, "src"))];
+for (const file of mobileBundleFiles) {
+  const contents = fs.readFileSync(file, "utf8");
+  for (const match of contents.matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)) {
+    assert.ok(allowedMobileEnvironment.has(match[1]), `${path.relative(root, file)} references forbidden mobile environment variable ${match[1]}`);
+    assert.doesNotMatch(match[1], /(?:SECRET|TOKEN|PASSWORD|CERTIFICATE|PRIVATE|API_KEY)/, `${match[1]} must never be bundled into the mobile app`);
+  }
+}
+for (const match of read("app.config.js").matchAll(/process\.env\.([A-Z][A-Z0-9_]*)/g)) {
+  assert.ok(
+    allowedMobileEnvironment.has(match[1]) || allowedConfigEnvironment.has(match[1]),
+    `app.config.js references forbidden environment variable ${match[1]}`
+  );
+}
+assert.match(read("app.config.js"), /Production builds require the GOOGLE_SERVICES_JSON EAS File secret/);
 
 const policies = read("src/legalPolicies.ts");
 for (const url of ["https://www.yuktha.com/privacy", "https://www.yuktha.com/shipping", "https://www.yuktha.com/terms"]) {
