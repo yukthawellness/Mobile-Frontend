@@ -542,11 +542,25 @@ function PreferencesScreen({ navigation }: NavProps) {
 }
 
 function DataControlsScreen({ navigation }: NavProps) {
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const [data, setData] = useState<any>(null);
+  const [deletingHealthData, setDeletingHealthData] = useState(false);
+  const healthConsent = (user as any)?.consents?.find((consent: any) => consent.documentKey === "health_data_terms");
   const exportData = async () => { try { const payload = await api.get("/users/me/export"); const uri = `${FileSystem.cacheDirectory}yuktha-data-export-${Date.now()}.json`; await FileSystem.writeAsStringAsync(uri, JSON.stringify(payload, null, 2)); setData(payload); if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "application/json", dialogTitle: "Save Yuktha data export" }); else Alert.alert("Export prepared", uri); } catch (error) { Alert.alert("Export unavailable", (error as Error).message); } };
   const confirmDelete = () => Alert.alert("Delete account?", "This disables the account and removes active sign-in tokens.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: async () => { await api.delete("/users/me"); await logout(); } }]);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Data & Security Controls" /><Card><Text style={s.cardTitle}>Authenticated and encrypted</Text><Muted>Health records are scoped to your account. Provider secrets remain on the backend.</Muted></Card><Button title="Prepare My Data Export" onPress={exportData} />{data ? <Card><Text style={s.cardTitle}>Export prepared</Text><Muted>Your profile, consents, health snapshots, symptoms, meals, reminders, devices, reports, appointments, orders and subscriptions are included.</Muted></Card> : null}<Button title="Review Privacy & Terms" onPress={() => navigation.navigate("Utility", { type: "policies" })} /><Button title="Delete My Account" onPress={confirmDelete} /></ScrollView></SafeAreaView></Screen>;
+  const confirmDeleteHealthData = () => Alert.alert(
+    "Delete imported health data?",
+    "This permanently removes imported Apple Health, Health Connect, Google Health and Oura snapshots. Connected cloud providers will also be disconnected.",
+    [{ text: "Cancel", style: "cancel" }, { text: "Delete health data", style: "destructive", onPress: async () => {
+      setDeletingHealthData(true);
+      try {
+        const result = await api.delete<{ deletedSnapshots: number }>("/devices/health-data", { disconnectProviders: true });
+        Alert.alert("Health data deleted", `${result.deletedSnapshots} imported snapshots were removed.`);
+      } catch (error) { Alert.alert("Could not delete health data", (error as Error).message); }
+      finally { setDeletingHealthData(false); }
+    } }]
+  );
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Data & Security Controls" /><Card><Text style={s.cardTitle}>Authenticated and encrypted</Text><Muted>Health records are scoped to your account. Provider secrets remain on the backend.</Muted><Badge label={healthConsent ? "HEALTH DATA CONSENT ACTIVE" : "HEALTH DATA CONSENT NOT ACTIVE"} tone={healthConsent ? "green" : "amber"} />{healthConsent?.acceptedAt ? <Muted>Accepted {new Date(healthConsent.acceptedAt).toLocaleDateString()}</Muted> : null}</Card><Button title="Prepare My Data Export" onPress={exportData} />{data ? <Card><Text style={s.cardTitle}>Export prepared</Text><Muted>Your profile, consents, health snapshots, symptoms, meals, reminders, devices, reports, appointments, orders and subscriptions are included.</Muted></Card> : null}<Button title={deletingHealthData ? "Deleting Health Data..." : "Delete Imported Health Data"} disabled={deletingHealthData} onPress={confirmDeleteHealthData} /><Button title="Review Privacy & Terms" onPress={() => navigation.navigate("Utility", { type: "policies" })} /><Button title="Delete My Account" onPress={confirmDelete} /></ScrollView></SafeAreaView></Screen>;
 }
 
 function ReminderManageScreen({ navigation, route }: NavProps) {
