@@ -40,7 +40,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    if (demoMode && !process.env.EXPO_PUBLIC_API_URL) { setUser({ ...demoUser, email: email || demoUser.email }); return; }
+    if (demoMode) { setUser({ ...demoUser, email: email || demoUser.email }); return; }
     try { await accept(await api.post("/auth/login", { email, password })); }
     catch (error) { if (!demoMode) throw error; setUser({ ...demoUser, email: email || demoUser.email }); }
   }, [accept, demoMode]);
@@ -61,7 +61,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const guestLogin = useCallback(async () => {
-    if (demoMode && !process.env.EXPO_PUBLIC_API_URL) { setUser({ ...demoUser, id: "demo-guest", email: "", profile: { ...demoUser.profile, name: "Guest" } }); return; }
+    if (demoMode) { setUser({ ...demoUser, id: "demo-guest", email: "", profile: { ...demoUser.profile, name: "Guest" } }); return; }
     await accept(await api.post("/auth/guest"));
   }, [accept, demoMode]);
 

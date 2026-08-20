@@ -13,7 +13,8 @@ const Tabs = createBottomTabNavigator();
 const authScreens = {
   login: () => require("../screens/AuthScreens").LoginScreen,
   otp: () => require("../screens/AuthScreens").OtpScreen,
-  register: () => require("../screens/AuthScreens").RegisterScreen
+  register: () => require("../screens/AuthScreens").RegisterScreen,
+  forgot: () => require("../screens/AuthScreens").ForgotPasswordScreen
 };
 const mainScreens = {
   home: () => require("../screens/MainScreens").HomeScreen,
@@ -50,7 +51,7 @@ function MainTabs() {
     <Tabs.Screen name="Home" getComponent={mainScreens.home} options={{ tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }} />
     <Tabs.Screen name="Store" getComponent={mainScreens.store} options={{ tabBarIcon: ({ color, size }) => <ShoppingBag color={color} size={size} /> }} />
     <Tabs.Screen name="Programs" getComponent={programScreens.programs} options={{ tabBarIcon: ({ color, size }) => <HeartPulse color={color} size={size} /> }} />
-    <Tabs.Screen name="Track" getComponent={mainScreens.track} options={{ tabBarIcon: ({ color, size }) => <ListChecks color={color} size={size} /> }} />
+    <Tabs.Screen name="Tests" getComponent={careScreens.tests} options={{ tabBarIcon: ({ color, size }) => <ListChecks color={color} size={size} /> }} />
     <Tabs.Screen name="Account" getComponent={careScreens.profile} options={{ tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
   </Tabs.Navigator>;
 }
@@ -60,6 +61,20 @@ function AppStack() {
     <Stack.Screen name="Tabs" component={MainTabs} />
     <Stack.Screen name="AddReminder" getComponent={featureScreens.addReminder} />
     <Stack.Screen name="Notifications" getComponent={featureScreens.notifications} />
+    <Stack.Screen name="Search" getComponent={careScreens.utility} initialParams={{ type: "search" }} />
+    <Stack.Screen name="Reports" getComponent={careScreens.utility} initialParams={{ type: "reports" }} />
+    <Stack.Screen name="Policies" getComponent={careScreens.utility} initialParams={{ type: "policies" }} />
+    <Stack.Screen name="HelpCenter" getComponent={careScreens.utility} initialParams={{ type: "help" }} />
+    <Stack.Screen name="FoodAnalysis" getComponent={careScreens.utility} initialParams={{ type: "camera" }} />
+    <Stack.Screen name="Symptoms" getComponent={careScreens.utility} initialParams={{ type: "symptoms" }} />
+    <Stack.Screen name="MealHistory" getComponent={careScreens.utility} initialParams={{ type: "meal-history" }} />
+    <Stack.Screen name="DeviceOnboarding" getComponent={careScreens.devicePairing} />
+    <Stack.Screen name="ConsultLanding" getComponent={careScreens.experts} />
+    <Stack.Screen name="ExpertDirectory" getComponent={careScreens.experts} />
+    <Stack.Screen name="Mindfulness" getComponent={careScreens.utility} initialParams={{ type: "mindfulness" }} />
+    <Stack.Screen name="OrderHistory" getComponent={careScreens.utility} initialParams={{ type: "orders" }} />
+    <Stack.Screen name="PartnerSharing" getComponent={careScreens.utility} initialParams={{ type: "partner" }} />
+    <Stack.Screen name="ForgotPassword" getComponent={authScreens.forgot} />
     <Stack.Screen name="ProgramLanding" getComponent={programScreens.landing} />
     <Stack.Screen name="ProgramDashboard" getComponent={programScreens.dashboard} />
     <Stack.Screen name="AssessmentQuiz" getComponent={programScreens.quiz} />

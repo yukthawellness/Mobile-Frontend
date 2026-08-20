@@ -30,4 +30,6 @@ export const styles = StyleSheet.create({
   bubble: { alignSelf: "flex-start", maxWidth: "86%", padding: 12, borderRadius: 16, backgroundColor: colors.card, marginVertical: 5, borderWidth: 1, borderColor: colors.border },
   userBubble: { alignSelf: "flex-end", backgroundColor: "rgba(155,35,53,0.09)", borderColor: colors.primary },
   inputRow: { flexDirection: "row", gap: 10, alignItems: "center" }
+  ,visualRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 }
+  ,visualIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(100,180,170,0.14)", alignItems: "center", justifyContent: "center" }
 });

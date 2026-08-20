@@ -39,6 +39,20 @@ export function RegisterScreen() {
   return <Screen><AuthBody><Lock color={colors.rose} size={36} /><Title>Create your account</Title><Muted>Your private health journey starts here.</Muted><GlassCard contentStyle={s.form}><Field value={name} onChangeText={setName} placeholder="Full name" /><Field value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email" /><Field value={password} onChangeText={setPassword} secureTextEntry placeholder="Password (12+ characters)" /><Button title="Create Account" onPress={submit} disabled={!name || !email || password.length < 12} /></GlassCard></AuthBody></Screen>;
 }
 
+export function ForgotPasswordScreen({ navigation }: any) {
+  const [email, setEmail] = useState("");
+  const [sent, setSent] = useState(false);
+  const submit = async () => {
+    try {
+      await api.post("/auth/password/forgot", { email });
+      setSent(true);
+    } catch (error) {
+      Alert.alert("Could not send reset link", (error as Error).message);
+    }
+  };
+  return <Screen><AuthBody><Lock color={colors.rose} size={36} /><Title>Reset your password</Title><Muted>{sent ? "Check your inbox for a secure reset link." : "Enter your email and we’ll send a secure reset link."}</Muted><GlassCard contentStyle={s.form}><Field value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" /><Button title={sent ? "Email sent" : "Send reset link"} onPress={submit} disabled={sent || !email} /><Pressable onPress={() => navigation.goBack()}><Text style={s.link}>Back to sign in</Text></Pressable></GlassCard></AuthBody></Screen>;
+}
+
 const s = StyleSheet.create({
   safe: { flex: 1 },
   body: { flexGrow: 1, padding: spacing.lg, justifyContent: "center", gap: 14, paddingVertical: spacing.xl },

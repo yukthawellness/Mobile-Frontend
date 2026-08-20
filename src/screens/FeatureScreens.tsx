@@ -133,10 +133,10 @@ function renderStep(step: number, form: typeof initialProfile, setForm: React.Di
   if (step === 4) return <><Title>Which best describes you?</Title><OptionGrid items={["Female", "Male", "Non-binary", "Prefer not to say"]} selected={form.gender} onPress={gender => set({ gender })} /></>;
   if (step === 5) return <><Title>How tall are you?</Title><Field value={form.height} onChangeText={height => set({ height })} keyboardType="decimal-pad" placeholder="Height in cm" /><MetricPreview label="Height" value={`${form.height || "--"} cm`} /></>;
   if (step === 6) return <><Title>What is your current weight?</Title><Field value={form.weight} onChangeText={weight => set({ weight })} keyboardType="decimal-pad" placeholder="Weight in kg" /><MetricPreview label="BMI estimate" value={bmi(form.height, form.weight)} /></>;
-  if (step === 7) return <><Title>What are your top goals?</Title><OptionGrid multi items={["Reverse my PCOS", "Control blood sugar", "Lose body fat", "Improve skin", "Reduce inflammation", "General wellness"]} selected={form.goals} onPress={x => toggleArray("goals", x)} /></>;
+  if (step === 7) return <><Title>What are your top goals?</Title><Muted>Select up to 5 goals that matter most to you.</Muted><OptionGrid multi items={["Reverse my PCOS", "Control blood sugar", "Lose body fat", "Improve skin", "Reduce inflammation", "General wellness"]} selected={form.goals} onPress={x => toggleArray("goals", x)} /></>;
   if (step === 8) return <><Title>How active are you?</Title><OptionGrid items={["Sedentary", "Light", "Moderate", "Active"]} selected={form.activity} onPress={activity => set({ activity })} /></>;
   if (step === 9) return <><Title>Average sleep?</Title><OptionGrid items={["Less than 5h", "5-6 hours", "6-7 hours", "7-8 hours", "8+ hours"]} selected={form.sleep} onPress={sleep => set({ sleep })} /></>;
-  if (step === 10) return <><Title>Select health conditions</Title><OptionGrid multi items={["Diabetes Type 2", "PCOS", "Prediabetes", "Autoimmune", "Thyroid", "None", "Other"]} selected={form.conditions} onPress={x => toggleArray("conditions", x)} /></>;
+  if (step === 10) return <><Title>Select health conditions</Title><Muted>Select all that apply.</Muted><OptionGrid multi items={["Diabetes Type 2", "PCOS", "Prediabetes", "Autoimmune", "Thyroid", "None", "Other"]} selected={form.conditions} onPress={x => toggleArray("conditions", x)} /></>;
   if (step === 11) return <><Title>Any current medication?</Title><OptionGrid items={["Yes", "No"]} selected={form.onMedication === null ? "" : form.onMedication ? "Yes" : "No"} onPress={x => set({ onMedication: x === "Yes" })} />{form.onMedication ? <OptionGrid multi items={["Metformin", "Thyroxine", "Vitamin D", "Inositol", "Magnesium"]} selected={form.medications} onPress={x => toggleArray("medications", x)} /> : null}</>;
   if (step === 12) return <><Title>Daily water intake?</Title><OptionGrid items={["Less than 1L", "1-2L", "2-3L", "More than 3L"]} selected={form.water} onPress={water => set({ water })} /></>;
   if (step === 13) return <><Title>How stressed do you usually feel?</Title><OptionGrid items={["Very calm", "Mostly calm", "Moderate stress", "Often stressed", "Very stressed"]} selected={form.stress} onPress={stress => set({ stress })} /></>;
@@ -147,10 +147,11 @@ function renderStep(step: number, form: typeof initialProfile, setForm: React.Di
 }
 
 function OptionGrid({ items, selected, onPress, multi = false }: { items: string[]; selected: string | string[]; onPress: (x: string) => void; multi?: boolean }) {
-  return <View style={s.optionGrid}>{items.map(x => {
+  const selectedCount = Array.isArray(selected) ? selected.length : 0;
+  return <View style={{ gap: 10 }}>{multi ? <Text style={s.selectionCount}>{selectedCount} selected</Text> : null}<View style={s.optionGrid}>{items.map(x => {
     const active = Array.isArray(selected) ? selected.includes(x) : selected === x;
-    return <Pressable key={x} onPress={() => onPress(x)} style={[s.option, active && s.optionActive]}><Text style={s.white}>{x}</Text>{active ? <Check color={colors.rose} size={16} /> : null}</Pressable>;
-  })}</View>;
+    return <Pressable key={x} accessibilityRole={multi ? "checkbox" : "radio"} accessibilityState={{ checked: active }} onPress={() => onPress(x)} style={({ pressed }) => [s.option, active && s.optionActive, pressed && s.pressedOption]}><View style={[s.checkbox, active && s.checkboxActive]}>{active ? <Check color="white" size={16} /> : null}</View><Text style={s.optionLabel}>{x}</Text></Pressable>;
+  })}</View></View>;
 }
 
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
@@ -267,7 +268,12 @@ const s = StyleSheet.create({
   cardTitle: { color: colors.text, fontSize: 18, fontWeight: "800", marginVertical: 7 },
   metric: { color: colors.text, fontSize: 34, fontWeight: "900", marginTop: 8 },
   optionGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  option: { width: "48%", minHeight: 58, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, padding: 13, justifyContent: "space-between", flexDirection: "row", alignItems: "center" },
+  option: { width: "100%", minHeight: 64, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 14 },
+  optionLabel: { flex: 1, color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: "700" },
+  checkbox: { width: 28, height: 28, borderRadius: 8, borderWidth: 1.5, borderColor: colors.faint, alignItems: "center", justifyContent: "center", flexShrink: 0 },
+  checkboxActive: { backgroundColor: "#239B99", borderColor: "#239B99" },
+  pressedOption: { opacity: .76, transform: [{ scale: .99 }] },
+  selectionCount: { color: "#239B99", fontSize: 16, fontWeight: "800" },
   optionActive: { borderColor: colors.primary, backgroundColor: "rgba(155,35,53,.09)" },
   choice: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   check: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 },
