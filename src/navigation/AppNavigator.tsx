@@ -32,7 +32,8 @@ const programScreens = {
   dashboard: () => require("../screens/converted/ProgramScreens").ProgramDashboardScreen,
   quiz: () => require("../screens/converted/ProgramScreens").AssessmentQuizScreen,
   report: () => require("../screens/converted/ProgramScreens").AssessmentReportScreen,
-  plans: () => require("../screens/converted/ProgramScreens").PlansScreen
+  plans: () => require("../screens/converted/ProgramScreens").PlansScreen,
+  conditionDashboard: () => require("../screens/converted/ConditionDashboards").ConditionDashboardScreen
 };
 const careScreens = {
   profile: () => require("../screens/converted/CareScreens").ProfileNativeScreen,
@@ -43,6 +44,20 @@ const careScreens = {
   assistant: () => require("../screens/converted/CareScreens").AIAssistantScreen,
   cart: () => require("../screens/converted/CareScreens").CartScreen,
   devicePairing: () => require("../screens/converted/CareScreens").DevicePairingScreen
+};
+const transactionScreens = {
+  storeCheckout: () => require("../screens/converted/TransactionScreens").StoreCheckoutScreen,
+  orderConfirmation: () => require("../screens/converted/TransactionScreens").OrderConfirmationScreen,
+  paymentConfirmation: () => require("../screens/converted/TransactionScreens").PaymentConfirmationScreen
+};
+const deviceOnboardingScreens = {
+  cgm: () => require("../screens/converted/DeviceOnboardingScreens").DeviceOnboardingCGMScreen,
+  scale: () => require("../screens/converted/DeviceOnboardingScreens").DeviceOnboardingScaleScreen
+};
+const mediaAndSharingScreens = {
+  nowPlaying: () => require("../screens/converted/MediaAndSharingScreens").NowPlayingScreen,
+  postConsult: () => require("../screens/converted/MediaAndSharingScreens").PostConsultScreen,
+  partnerView: () => require("../screens/converted/MediaAndSharingScreens").PartnerViewScreen
 };
 
 function MainTabs() {
@@ -77,6 +92,7 @@ function AppStack() {
     <Stack.Screen name="ForgotPassword" getComponent={authScreens.forgot} />
     <Stack.Screen name="ProgramLanding" getComponent={programScreens.landing} />
     <Stack.Screen name="ProgramDashboard" getComponent={programScreens.dashboard} />
+    <Stack.Screen name="ConditionDashboard" getComponent={programScreens.conditionDashboard} />
     <Stack.Screen name="AssessmentQuiz" getComponent={programScreens.quiz} />
     <Stack.Screen name="AssessmentReport" getComponent={programScreens.report} />
     <Stack.Screen name="Plans" getComponent={programScreens.plans} />
@@ -91,6 +107,14 @@ function AppStack() {
     <Stack.Screen name="Utility" getComponent={careScreens.utility} />
     <Stack.Screen name="Devices" getComponent={careScreens.utility} initialParams={{ type: "devices" }} />
     <Stack.Screen name="DevicePairing" getComponent={careScreens.devicePairing} />
+    <Stack.Screen name="StoreCheckout" getComponent={transactionScreens.storeCheckout} />
+    <Stack.Screen name="OrderConfirmation" getComponent={transactionScreens.orderConfirmation} />
+    <Stack.Screen name="PaymentConfirmation" getComponent={transactionScreens.paymentConfirmation} />
+    <Stack.Screen name="DeviceOnboardingCGM" getComponent={deviceOnboardingScreens.cgm} />
+    <Stack.Screen name="DeviceOnboardingScale" getComponent={deviceOnboardingScreens.scale} />
+    <Stack.Screen name="NowPlaying" getComponent={mediaAndSharingScreens.nowPlaying} />
+    <Stack.Screen name="PostConsult" getComponent={mediaAndSharingScreens.postConsult} />
+    <Stack.Screen name="PartnerView" getComponent={mediaAndSharingScreens.partnerView} />
   </Stack.Navigator>;
 }
 

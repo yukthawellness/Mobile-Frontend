@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, FlatList, Image, Linking, Modal, Platform, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Activity, AlertCircle, Bell, CalendarDays, Check, CreditCard, FileText, HelpCircle, History, Package, Play, Send, Settings, Share2, ShieldCheck, TrendingUp, UserCog, UserRound, Watch } from "lucide-react-native";
-import { WebView, WebViewMessageEvent } from "react-native-webview";
+import { WebViewMessageEvent } from "react-native-webview";
 import { api } from "../../api";
 import { useAuth } from "../../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, RowButton, Screen } from "../../components";
@@ -14,7 +14,7 @@ import { connectNativeHealthSource, joinAgoraRoom, registerPushNotifications } f
 import { openPublicPolicy, PUBLIC_POLICIES } from "../../legal";
 import { colors } from "../../theme";
 import { uploadMealPhoto, UploadedImage } from "../../uploads";
-import { Back, NavProps, styles as s } from "./screenShared";
+import { Back, NavProps, RazorpayCheckoutModal, readRazorpayMessage, styles as s, useRazorpayOrder } from "./screenShared";
 import { programTrackers } from "./programTrackers";
 
 const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
@@ -247,23 +247,39 @@ function PartnerSharingScreen({ navigation }: NavProps) {
   const [email, setEmail] = useState("");
   const [shared, setShared] = useState(["cycle_phase", "health_score"]);
   const [invites, setInvites] = useState<any[]>([]);
+  const [received, setReceived] = useState<any[]>([]);
+  const [inviteCode, setInviteCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [acceptBusy, setAcceptBusy] = useState(false);
   const options = [{ key: "cycle_phase", label: "Cycle phase" }, { key: "daily_rituals", label: "Daily rituals" }, { key: "health_score", label: "Health score trends" }, { key: "activity", label: "Activity levels" }];
-  const load = () => api.get<any[]>("/partners").then(setInvites).catch(() => setInvites([]));
+  const load = () => {
+    api.get<any[]>("/partners").then(setInvites).catch(() => setInvites([]));
+    api.get<any[]>("/partners/received").then(setReceived).catch(() => setReceived([]));
+  };
   useEffect(() => { void load(); }, []);
   const toggle = (item: string) => setShared(v => v.includes(item) ? v.filter(x => x !== item) : [...v, item]);
   const invite = async () => { try { setBusy(true); await api.post("/partners/invite", { partnerEmail: email, sections: shared }); setEmail(""); await load(); Alert.alert("Invitation sent", "Your partner received a read-only sharing invitation."); } catch (error) { Alert.alert("Could not invite partner", (error as Error).message); } finally { setBusy(false); } };
   const revoke = async (id: string) => { await api.delete(`/partners/${id}`); await load(); };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Partner Sharing" /><Muted>Invite a partner and choose the read-only health journey updates they may see.</Muted><Field value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Partner email address" />{options.map(option => <RowButton key={option.key} title={option.label} subtitle={shared.includes(option.key) ? "Shared" : "Private"} onPress={() => toggle(option.key)} />)}<Button title={busy ? "Sending..." : "Send Invitation"} disabled={busy || !email.includes("@") || !shared.length} onPress={invite} />{invites.map(item => <Card key={item._id}><Badge label={item.status.toUpperCase()} tone={item.status === "active" ? "green" : "amber"} /><Text style={s.cardTitle}>{item.partnerEmail}</Text><Muted>{item.sections.join(" · ")}</Muted><Button title="Revoke Access" onPress={() => revoke(item._id)} /></Card>)}</ScrollView></SafeAreaView></Screen>;
+  const accept = async () => {
+    try {
+      setAcceptBusy(true);
+      await api.post("/partners/accept", { inviteCode: inviteCode.trim() });
+      setInviteCode("");
+      await load();
+      Alert.alert("Invite accepted", "You can now view this shared health journey below.");
+    } catch (error) { Alert.alert("Could not accept invite", (error as Error).message); } finally { setAcceptBusy(false); }
+  };
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Partner Sharing" /><Muted>Invite a partner and choose the read-only health journey updates they may see.</Muted><Field value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Partner email address" />{options.map(option => <RowButton key={option.key} title={option.label} subtitle={shared.includes(option.key) ? "Shared" : "Private"} onPress={() => toggle(option.key)} />)}<Button title={busy ? "Sending..." : "Send Invitation"} disabled={busy || !email.includes("@") || !shared.length} onPress={invite} />{invites.length ? <Text style={s.cardTitle}>People you've invited</Text> : null}{invites.map(item => <Pressable key={item._id} onPress={() => item.status === "active" && navigation.navigate("PartnerView", { shareId: item._id, ownerName: "You" })}><Card><Badge label={item.status.toUpperCase()} tone={item.status === "active" ? "green" : "amber"} /><Text style={s.cardTitle}>{item.partnerEmail}</Text><Muted>{item.sections.join(" · ")}</Muted><Button title="Revoke Access" onPress={() => revoke(item._id)} /></Card></Pressable>)}<Text style={s.cardTitle}>Accept a shared invite</Text><Muted>Enter the invite code someone sent you to view their read-only health journey.</Muted><Field value={inviteCode} onChangeText={value => setInviteCode(value.toUpperCase())} autoCapitalize="characters" placeholder="Invite code" /><Button title={acceptBusy ? "Accepting..." : "Accept Invite"} disabled={acceptBusy || inviteCode.trim().length < 4} onPress={accept} />{received.length ? <Text style={s.cardTitle}>Shared with you</Text> : null}{received.map(item => <Pressable key={item._id} onPress={() => navigation.navigate("PartnerView", { shareId: item._id, ownerName: item.ownerName })}><Card><Badge label="ACTIVE" tone="green" /><Text style={s.cardTitle}>{item.ownerName}</Text><Muted>{item.sections.join(" · ")}</Muted></Card></Pressable>)}</ScrollView></SafeAreaView></Screen>;
 }
 
+const MINDFULNESS_SESSIONS = [
+  { title: "Cortisol reset", subtitle: "Guided meditation - PCOS stress protocol", durationSec: 7 * 60 },
+  { title: "Sleep wind down", subtitle: "Guided meditation - evening hormone support", durationSec: 10 * 60 },
+  { title: "Hormone balance breath", subtitle: "Guided breathwork - follicular phase", durationSec: 6 * 60 }
+];
+
 function MindfulnessScreen({ navigation }: NavProps) {
-  const [session, setSession] = useState("");
-  const [remaining, setRemaining] = useState(0);
-  useEffect(() => { if (!remaining) return; const timer = setInterval(() => setRemaining(value => Math.max(0, value - 1)), 1000); return () => clearInterval(timer); }, [remaining > 0]);
-  const start = (name: string) => { setSession(name); setRemaining(7 * 60); };
-  const cue = remaining ? (remaining % 8 >= 4 ? "Breathe in slowly" : "Breathe out gently") : "Session complete";
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Mindfulness" /><Muted>Guided breathwork sessions for stress, sleep, and hormone support.</Muted>{session ? <Card><Badge label={remaining ? "SESSION ACTIVE" : "COMPLETE"} tone={remaining ? "rose" : "green"} /><Text style={s.big}>{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}</Text><Text style={s.cardTitle}>{cue}</Text><Muted>{session}</Muted>{remaining ? <Button title="End Session" onPress={() => setRemaining(0)} /> : null}</Card> : null}{["Cortisol reset", "Sleep wind down", "Hormone balance breath"].map(x => <Pressable key={x} onPress={() => start(x)}><Card><View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}><Play color={colors.rose} /><View><Text style={s.cardTitle}>{x}</Text><Muted>{session === x && remaining ? "Guidance in progress" : "7 minute guided session"}</Muted></View></View></Card></Pressable>)}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Mindfulness" /><Muted>Guided breathwork sessions for stress, sleep, and hormone support.</Muted>{MINDFULNESS_SESSIONS.map(session => <Pressable key={session.title} onPress={() => navigation.navigate("NowPlaying", session)}><Card><View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}><Play color={colors.rose} /><View><Text style={s.cardTitle}>{session.title}</Text><Muted>{session.subtitle}</Muted></View></View></Card></Pressable>)}</ScrollView></SafeAreaView></Screen>;
 }
 
 function FoodAnalysisScreen({ navigation }: NavProps) {
@@ -359,6 +375,7 @@ function VideoConsultScreen({ navigation, route }: NavProps) {
     }
     setJoined(false);
     setStatus("Session ended and camera/microphone released.");
+    navigation.replace("PostConsult", { appointment });
   };
   useEffect(() => () => { const active = engine.current; engine.current = null; if (active) { try { active.leaveChannel(); } catch {} try { active.release(); } catch {} } }, []);
   const join = async () => {
@@ -381,62 +398,36 @@ function CheckoutScreen({ navigation, route }: NavProps) {
   const amountInInr = Number(params.amountInInr || params.plan?.priceInInr || 1999);
   const [status, setStatus] = useState("Ready to create payment order");
   const [address, setAddress] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [checkout, setCheckout] = useState<any>(null);
+  const { checkout, busy, create, close } = useRazorpayOrder();
 
-  const closeCheckout = (message = "Payment was cancelled.") => {
-    setCheckout(null);
-    setBusy(false);
-    setStatus(message);
-  };
-
-  const handleCheckoutMessage = async (event: WebViewMessageEvent) => {
+  const handleMessage = async (event: WebViewMessageEvent) => {
     try {
-      const message = JSON.parse(event.nativeEvent.data || "{}");
-      if (message.type === "dismissed") return closeCheckout();
-      if (message.type === "failed") return closeCheckout(message.error || "Payment was not completed.");
-      if (message.type !== "success") return;
-      if (message.razorpay_order_id !== checkout?.razorpayOrder?.id) throw new Error("Payment order mismatch");
-      const verified = await api.post<any>("/payments/razorpay/verify", {
-        razorpayOrderId: message.razorpay_order_id,
-        razorpayPaymentId: message.razorpay_payment_id,
-        razorpaySignature: message.razorpay_signature
-      });
-      setCheckout(null);
-      setStatus(verified.bundleSubscription ? "Payment verified. Your physical bundle order is confirmed for fulfilment." : verified.consultation ? "Payment verified. Your private 1:1 consultation is confirmed." : "Payment verified. Your order is confirmed.");
+      const result = await readRazorpayMessage(event, checkout);
+      if (result.status === "dismissed") { close(); setStatus("Payment was cancelled."); return; }
+      if (result.status === "failed") { close(); setStatus(result.error!); return; }
+      if (result.status !== "success") return;
+      close();
+      const verified = result.verified;
+      const message = verified.bundleSubscription ? "Payment verified. Your physical bundle order is confirmed for fulfilment." : verified.consultation ? "Payment verified. Your private 1:1 consultation is confirmed." : "Payment verified. Your order is confirmed.";
+      setStatus(message);
+      if (params.plan) navigation.replace("PaymentConfirmation", { plan: params.plan, verified, themeKey: params.programKey || params.plan?.programKey });
     } catch (error) {
       setStatus((error as Error).message || "Payment verification failed.");
-      setCheckout(null);
-    } finally {
-      setBusy(false);
+      close();
     }
   };
 
   const pay = async () => {
     try {
-      setBusy(true);
       const items = (params.items || []).map((entry: any) => ({ productId: String(entry.productId?._id || entry.productId || entry._id), qty: Number(entry.qty || 1) }));
-      const created = await api.post<any>("/payments/razorpay/orders", { source: params.appointment ? "consultation" : params.plan ? "physical_bundle" : "store", planId: params.plan?._id, appointmentId: params.appointment?._id, items, deliveryAddress: params.appointment ? undefined : address, notes: { mobile: "true" } });
-      if (!created.keyId || !created.razorpayOrder?.id) throw new Error("Razorpay checkout configuration is incomplete");
-      setCheckout(created);
+      await create({ source: params.appointment ? "consultation" : params.plan ? "physical_bundle" : "store", planId: params.plan?._id, appointmentId: params.appointment?._id, items, deliveryAddress: params.appointment ? undefined : address, notes: { mobile: "true" } });
       setStatus("Secure checkout opened.");
     } catch (e) {
       setStatus((e as any)?.description || (e as Error).message || "Payment was not completed.");
-      setBusy(false);
     }
   };
-  const options = checkout ? {
-    key: checkout.keyId,
-    order_id: checkout.razorpayOrder.id,
-    amount: checkout.razorpayOrder.amount,
-    currency: checkout.razorpayOrder.currency || "INR",
-    name: "Yuktha Wellness",
-    description: params.appointment ? "Private 1:1 wellness consultation" : params.plan ? `${params.plan.label} physical product bundle` : "Yuktha wellness order",
-    modal: { ondismiss: "notifyDismissed" }
-  } : null;
-  const safeOptions = JSON.stringify(options).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-  const checkoutHtml = `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#fff;height:100%}#status{font-family:system-ui;padding:24px;color:#444}</style></head><body><div id="status">Opening secure payment...</div><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>const send=(payload)=>window.ReactNativeWebView.postMessage(JSON.stringify(payload));const options=${safeOptions};options.handler=(response)=>send({type:'success',...response});options.modal={ondismiss:()=>send({type:'dismissed'})};try{const gateway=new Razorpay(options);gateway.on('payment.failed',(response)=>send({type:'failed',error:response.error&&response.error.description}));gateway.open();}catch(error){send({type:'failed',error:error.message||'Unable to open checkout'});}</script></body></html>`;
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title={params.appointment ? "Consultation Payment" : params.plan ? "Physical Bundle Checkout" : "Checkout"} /><Card><Text style={s.big}>Rs {amountInInr}</Text><Muted>{params.appointment ? "This payment is for a scheduled private real-time 1:1 consultation. It does not unlock digital app features." : params.plan ? "This payment covers shipped physical products and listed private 1:1 services only. It does not unlock digital app features." : "The server recalculates the final amount before Razorpay opens."}</Muted></Card>{!params.appointment ? <Field value={address} onChangeText={setAddress} placeholder="Complete delivery address" multiline /> : null}<Button title={busy ? "Opening secure checkout..." : params.appointment ? "Pay for 1:1 Consultation" : params.plan ? "Pay for Physical Bundle" : "Pay Securely"} disabled={busy || (!params.appointment && address.trim().length < 8)} onPress={pay} /><Card><Text style={s.cardTitle}>{status}</Text></Card></ScrollView><Modal visible={!!checkout} animationType="slide" onRequestClose={() => closeCheckout()}><SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}><View style={{ padding: 12 }}><Button title="Cancel payment" onPress={() => closeCheckout()} /></View>{checkout ? <WebView source={{ html: checkoutHtml, baseUrl: "https://checkout.razorpay.com" }} onMessage={handleCheckoutMessage} javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false} originWhitelist={["https://*", "about:blank"]} /> : null}</SafeAreaView></Modal></SafeAreaView></Screen>;
+  const description = params.appointment ? "Private 1:1 wellness consultation" : params.plan ? `${params.plan.label} physical product bundle` : "Yuktha wellness order";
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title={params.appointment ? "Consultation Payment" : params.plan ? "Physical Bundle Checkout" : "Checkout"} /><Card><Text style={s.big}>Rs {amountInInr}</Text><Muted>{params.appointment ? "This payment is for a scheduled private real-time 1:1 consultation. It does not unlock digital app features." : params.plan ? "This payment covers shipped physical products and listed private 1:1 services only. It does not unlock digital app features." : "The server recalculates the final amount before Razorpay opens."}</Muted></Card>{!params.appointment ? <Field value={address} onChangeText={setAddress} placeholder="Complete delivery address" multiline /> : null}<Button title={busy ? "Opening secure checkout..." : params.appointment ? "Pay for 1:1 Consultation" : params.plan ? "Pay for Physical Bundle" : "Pay Securely"} disabled={busy || (!params.appointment && address.trim().length < 8)} onPress={pay} /><Card><Text style={s.cardTitle}>{status}</Text></Card></ScrollView><RazorpayCheckoutModal checkout={checkout} onMessage={handleMessage} onCancel={() => { close(); setStatus("Payment was cancelled."); }} description={description} /></SafeAreaView></Screen>;
 }
 
 export function CartScreen({ navigation }: NavProps) {
@@ -445,7 +436,7 @@ export function CartScreen({ navigation }: NavProps) {
   useEffect(() => { api.get<any>("/store/cart").then(setCart).catch(error => { setCart(null); setLoadError((error as Error).message); }); }, []);
   const items = cart?.items || (DEMO_MODE ? demoProducts.slice(0, 2).map((p: any, i) => ({ _id: p._id, productId: p, qty: i + 1, priceAtAddInInr: p.priceInInr })) : []);
   const total = items.reduce((sum: number, it: any) => sum + (it.priceAtAddInInr || it.productId?.priceInInr || 0) * it.qty, 0);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Cart" />{loadError ? <Card><Text style={s.cardTitle}>Cart unavailable</Text><Muted>{loadError}</Muted></Card> : null}{items.map((it: any) => <Card key={it._id}><Text style={s.cardTitle}>{it.productId?.name || "Product"}</Text><Muted>Qty {it.qty}</Muted><Text style={s.price}>Rs {(it.priceAtAddInInr || it.productId?.priceInInr || 0) * it.qty}</Text></Card>)}{!items.length && !loadError ? <Card><Text style={s.cardTitle}>Your cart is empty</Text><Muted>Add a product from the store before checkout.</Muted></Card> : null}{items.length ? <><Card><Text style={s.big}>Rs {total}</Text><Muted>Delivery and final total are verified by the server.</Muted></Card><Button title="Proceed to Checkout" onPress={() => navigation.navigate("Utility", { type: "checkout", amountInInr: total, items })} /></> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Cart" />{loadError ? <Card><Text style={s.cardTitle}>Cart unavailable</Text><Muted>{loadError}</Muted></Card> : null}{items.map((it: any) => <Card key={it._id}><Text style={s.cardTitle}>{it.productId?.name || "Product"}</Text><Muted>Qty {it.qty}</Muted><Text style={s.price}>Rs {(it.priceAtAddInInr || it.productId?.priceInInr || 0) * it.qty}</Text></Card>)}{!items.length && !loadError ? <Card><Text style={s.cardTitle}>Your cart is empty</Text><Muted>Add a product from the store before checkout.</Muted></Card> : null}{items.length ? <><Card><Text style={s.big}>Rs {total}</Text><Muted>Delivery and final total are verified by the server.</Muted></Card><Button title="Proceed to Checkout" onPress={() => navigation.navigate("StoreCheckout", { amountInInr: total, items })} /></> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 export function DetailScreen({ navigation, route }: NavProps) {
@@ -459,7 +450,7 @@ export function DetailScreen({ navigation, route }: NavProps) {
   const [selectedTime, setSelectedTime] = useState("10:00");
   const scheduledAt = new Date(selectedDate); const [hours, minutes] = selectedTime.split(":").map(Number); scheduledAt.setHours(hours, minutes, 0, 0);
   const book = async () => { try { if (isExpert) { const appointment = await api.post<any>("/telehealth/appointments", { expertId: item._id, scheduledAt: scheduledAt.toISOString(), concern }); if (appointment.status === "confirmed" && appointment.paymentSource === "bundle_credit") { setStatus(`Confirmed with a bundle consultation credit for ${scheduledAt.toLocaleString()}`); return; } navigation.navigate("Utility", { type: "checkout", appointment, amountInInr: appointment.feeInInr }); return; } await api.post(`/diagnostics/tests/${item._id}/bookings`, { scheduledAt: scheduledAt.toISOString(), collectionType: "home", address: "Saved profile address" }); setStatus(`Booked for ${scheduledAt.toLocaleString()}`); } catch (error) { Alert.alert("Booking failed", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title={item.name || "Detail"} /><Card><Text style={s.big}>{item.name || "Native detail"}</Text><Muted>{item.description || item.tagline || item.bioQuote || "Details are ready."}</Muted>{item.priceInInr ? <Text style={s.price}>Rs {item.priceInInr}</Text> : null}{isExpert ? <><Text style={s.price}>Rs {item.consultationFeeInInr}</Text><Muted>Fee for a private real-time 1:1 consultation. Payment does not unlock digital app features.</Muted></> : null}</Card>{isExpert || isTest ? <><Text style={s.cardTitle}>Select date</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{dates.map(date => <Pressable key={date.toISOString()} onPress={() => setSelectedDate(date.toISOString())}><Badge label={date.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })} tone={selectedDate === date.toISOString() ? "rose" : "green"} /></Pressable>)}</View><Text style={s.cardTitle}>Available times</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{["09:00", "10:00", "11:30", "14:00", "16:30"].map(time => <Pressable key={time} onPress={() => setSelectedTime(time)}><Badge label={time} tone={selectedTime === time ? "rose" : "green"} /></Pressable>)}</View></> : null}{isExpert ? <Field value={concern} onChangeText={setConcern} placeholder="What would you like help with?" /> : null}{isExpert || isTest ? <Button title={isExpert ? "Continue to Consultation Payment" : "Confirm Home Collection"} onPress={book} /> : <Button title="Continue to Checkout" onPress={() => navigation.navigate("Utility", { type: "checkout", amountInInr: item.priceInInr || 899, items: [{ productId: item._id, qty: 1 }] })} />}{status ? <Card><Text style={s.cardTitle}>{status}</Text></Card> : null}{isExpert ? <Button title="View My Appointments" onPress={() => navigation.navigate("Utility", { type: "appointments" })} /> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title={item.name || "Detail"} /><Card><Text style={s.big}>{item.name || "Native detail"}</Text><Muted>{item.description || item.tagline || item.bioQuote || "Details are ready."}</Muted>{item.priceInInr ? <Text style={s.price}>Rs {item.priceInInr}</Text> : null}{isExpert ? <><Text style={s.price}>Rs {item.consultationFeeInInr}</Text><Muted>Fee for a private real-time 1:1 consultation. Payment does not unlock digital app features.</Muted></> : null}</Card>{isExpert || isTest ? <><Text style={s.cardTitle}>Select date</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{dates.map(date => <Pressable key={date.toISOString()} onPress={() => setSelectedDate(date.toISOString())}><Badge label={date.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })} tone={selectedDate === date.toISOString() ? "rose" : "green"} /></Pressable>)}</View><Text style={s.cardTitle}>Available times</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{["09:00", "10:00", "11:30", "14:00", "16:30"].map(time => <Pressable key={time} onPress={() => setSelectedTime(time)}><Badge label={time} tone={selectedTime === time ? "rose" : "green"} /></Pressable>)}</View></> : null}{isExpert ? <Field value={concern} onChangeText={setConcern} placeholder="What would you like help with?" /> : null}{isExpert || isTest ? <Button title={isExpert ? "Continue to Consultation Payment" : "Confirm Home Collection"} onPress={book} /> : <Button title="Continue to Checkout" onPress={() => navigation.navigate("StoreCheckout", { amountInInr: item.priceInInr || 899, items: [{ productId: item._id, qty: 1 }] })} />}{status ? <Card><Text style={s.cardTitle}>{status}</Text></Card> : null}{isExpert ? <Button title="View My Appointments" onPress={() => navigation.navigate("Utility", { type: "appointments" })} /> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 export function DevicePairingScreen({ navigation }: NavProps) {
@@ -467,7 +458,7 @@ export function DevicePairingScreen({ navigation }: NavProps) {
   const [connected, setConnected] = useState<string[]>([]);
   useEffect(() => { api.post<any[]>("/devices/scan", {}).then(setDevices).catch(error => Alert.alert("Device scan unavailable", (error as Error).message)); }, []);
   const connect = async (d: any) => { try { await api.post("/devices/connect", d); setConnected(v => [...new Set([...v, d.deviceId])]); } catch (error) { Alert.alert("Could not connect device", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Device Pairing" /><Card><Watch color={colors.green} /><Text style={s.cardTitle}>{devices.length ? "Devices found" : "Use your health platform"}</Text><Muted>{devices.length ? "Select a supported device to pair." : "Pair wearables in Apple Health or Health Connect, then use Connect HealthKit / Health Connect on the previous screen. Yuktha does not simulate nearby devices."}</Muted></Card>{devices.map(d => <RowButton key={d.deviceId} title={d.name} subtitle={connected.includes(d.deviceId) ? "Connected" : `Signal: ${d.signal || "Available"}`} onPress={() => connect(d)} />)}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Device Pairing" /><Text style={s.cardTitle}>Guided setup</Text><RowButton title="Set up a CGM sensor" subtitle="Abbott Libre 3 or Dexcom G7" onPress={() => navigation.navigate("DeviceOnboardingCGM")} /><RowButton title="Set up a smart scale" subtitle="Bluetooth body-composition scale" onPress={() => navigation.navigate("DeviceOnboardingScale")} /><Card><Watch color={colors.green} /><Text style={s.cardTitle}>{devices.length ? "Devices found" : "Use your health platform"}</Text><Muted>{devices.length ? "Select a supported device to pair." : "Pair wearables in Apple Health or Health Connect, then use Connect HealthKit / Health Connect on the previous screen. Yuktha does not simulate nearby devices."}</Muted></Card>{devices.map(d => <RowButton key={d.deviceId} title={d.name} subtitle={connected.includes(d.deviceId) ? "Connected" : `Signal: ${d.signal || "Available"}`} onPress={() => connect(d)} />)}</ScrollView></SafeAreaView></Screen>;
 }
 
 export function ProfileNativeScreen({ navigation }: NavProps) {

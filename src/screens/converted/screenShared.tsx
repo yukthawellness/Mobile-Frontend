@@ -1,9 +1,54 @@
-import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Modal, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
+import { WebView, WebViewMessageEvent } from "react-native-webview";
 import { Check, ChevronLeft } from "lucide-react-native";
+import { api } from "../../api";
+import { Button } from "../../components";
 import { colors, spacing } from "../../theme";
 
 export type NavProps = { navigation?: any; route?: { params?: Record<string, unknown> } };
+
+export function useRazorpayOrder() {
+  const [checkout, setCheckout] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  const create = async (payload: Record<string, unknown>) => {
+    setBusy(true);
+    try {
+      const created = await api.post<any>("/payments/razorpay/orders", payload);
+      if (!created.keyId || !created.razorpayOrder?.id) throw new Error("Razorpay checkout configuration is incomplete");
+      setCheckout(created);
+      return created;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const close = () => { setCheckout(null); setBusy(false); };
+  return { checkout, busy, setBusy, create, close };
+}
+
+export async function readRazorpayMessage(event: WebViewMessageEvent, checkout: any) {
+  const message = JSON.parse(event.nativeEvent.data || "{}");
+  if (message.type === "dismissed") return { status: "dismissed" as const };
+  if (message.type === "failed") return { status: "failed" as const, error: message.error || "Payment was not completed." };
+  if (message.type !== "success") return { status: "ignored" as const };
+  if (message.razorpay_order_id !== checkout?.razorpayOrder?.id) throw new Error("Payment order mismatch");
+  const verified = await api.post<any>("/payments/razorpay/verify", {
+    razorpayOrderId: message.razorpay_order_id,
+    razorpayPaymentId: message.razorpay_payment_id,
+    razorpaySignature: message.razorpay_signature
+  });
+  return { status: "success" as const, verified };
+}
+
+function razorpayCheckoutHtml(checkout: any, description: string) {
+  const options = { key: checkout.keyId, order_id: checkout.razorpayOrder.id, amount: checkout.razorpayOrder.amount, currency: checkout.razorpayOrder.currency || "INR", name: "Yuktha Wellness", description, modal: { ondismiss: "notifyDismissed" } };
+  const safeOptions = JSON.stringify(options).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#fff;height:100%}#status{font-family:system-ui;padding:24px;color:#444}</style></head><body><div id="status">Opening secure payment...</div><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>const send=(payload)=>window.ReactNativeWebView.postMessage(JSON.stringify(payload));const options=${safeOptions};options.handler=(response)=>send({type:'success',...response});options.modal={ondismiss:()=>send({type:'dismissed'})};try{const gateway=new Razorpay(options);gateway.on('payment.failed',(response)=>send({type:'failed',error:response.error&&response.error.description}));gateway.open();}catch(error){send({type:'failed',error:error.message||'Unable to open checkout'});}</script></body></html>`;
+}
+
+export function RazorpayCheckoutModal({ checkout, onMessage, onCancel, description }: { checkout: any; onMessage: (event: WebViewMessageEvent) => void; onCancel: () => void; description: string }) {
+  return <Modal visible={!!checkout} animationType="slide" onRequestClose={onCancel}><SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}><View style={{ padding: 12 }}><Button title="Cancel payment" onPress={onCancel} /></View>{checkout ? <WebView source={{ html: razorpayCheckoutHtml(checkout, description), baseUrl: "https://checkout.razorpay.com" }} onMessage={onMessage} javaScriptEnabled domStorageEnabled setSupportMultipleWindows={false} originWhitelist={["https://*", "about:blank"]} /> : null}</SafeAreaView></Modal>;
+}
 
 export function Back({ navigation, title }: { navigation: any; title: string }) {
   return <View style={styles.backRow}><Pressable accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8} onPress={() => navigation.goBack()} style={styles.iconBtn}><ChevronLeft color={colors.text} size={20} /></Pressable><Text numberOfLines={1} style={styles.navTitle}>{title}</Text><View style={styles.headerSpacer} /></View>;

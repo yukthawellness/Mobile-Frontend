@@ -1,0 +1,82 @@
+import React, { useState } from "react";
+import { Alert, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Bluetooth, Radio, ShieldCheck } from "lucide-react-native";
+import { api } from "../../api";
+import { Badge, Button, Card, Muted, Screen } from "../../components";
+import { colors } from "../../theme";
+import { Back, Checklist, NavProps, styles as s } from "./screenShared";
+
+export function DeviceOnboardingCGMScreen({ navigation }: NavProps) {
+  const [connecting, setConnecting] = useState(false);
+  const [connected, setConnected] = useState(false);
+
+  const confirmPaired = async () => {
+    try {
+      setConnecting(true);
+      await api.post("/devices/connect", { deviceId: `cgm-${Date.now()}`, name: "CGM Sensor", type: "cgm", vendor: "Abbott/Dexcom" });
+      setConnected(true);
+    } catch (error) {
+      Alert.alert("Could not connect sensor", (error as Error).message);
+    } finally {
+      setConnecting(false);
+    }
+  };
+
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
+    <Back navigation={navigation} title="Sensor Onboarding" />
+    <Badge label="CLINICAL SETUP" tone="rose" />
+    <Text style={s.big}>Pair your CGM sensor</Text>
+    <Muted>Compatible with Abbott FreeStyle Libre 3 and Dexcom G7 sensors.</Muted>
+    <Card>
+      <Text style={s.cardTitle}>Applying the sensor</Text>
+      <Checklist label="Clean and dry the back of your upper arm" />
+      <Checklist label="Peel the sensor applicator and press firmly onto skin" />
+      <Checklist label="Hold your phone near the sensor to complete NFC activation, per the manufacturer app" />
+    </Card>
+    <Card>
+      <View style={s.visualRow}><View style={s.visualIcon}><Radio color={colors.primary} size={20} /></View><Text style={s.cardTitle}>{connected ? "Sensor connected" : "Confirm pairing"}</Text></View>
+      <Muted>{connected ? "Your CGM device is now linked to Yuktha and will appear under Device Connections." : "Complete activation in the sensor manufacturer's app first, then confirm here to link it to your Yuktha profile."}</Muted>
+      {!connected ? <Button title={connecting ? "Connecting..." : "I've Paired My Sensor"} disabled={connecting} onPress={confirmPaired} /> : <Button title="Done" onPress={() => navigation.goBack()} />}
+    </Card>
+    <Card><ShieldCheck color={colors.green} size={20} /><Text style={s.cardTitle}>Pro tip</Text><Muted>Readings sync automatically once your CGM manufacturer app shares data with Apple Health or Health Connect and you connect that platform in Device Connections.</Muted></Card>
+  </ScrollView></SafeAreaView></Screen>;
+}
+
+export function DeviceOnboardingScaleScreen({ navigation }: NavProps) {
+  const [step, setStep] = useState(0);
+  const [connecting, setConnecting] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const steps = [
+    { title: "Position the scale", body: "Place your smart scale on a hard, flat surface for an accurate reading." },
+    { title: "Step on barefoot", body: "Step on with bare feet so the sensors can read body composition." },
+    { title: "Stay still for 10 seconds", body: "Hold steady while the scale measures weight and composition." }
+  ];
+
+  const confirmPaired = async () => {
+    try {
+      setConnecting(true);
+      await api.post("/devices/connect", { deviceId: `scale-${Date.now()}`, name: "Smart Scale", type: "scale", vendor: "Bluetooth" });
+      setConnected(true);
+    } catch (error) {
+      Alert.alert("Could not connect scale", (error as Error).message);
+    } finally {
+      setConnecting(false);
+    }
+  };
+
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
+    <Back navigation={navigation} title="Smart Scale Setup" />
+    <Badge label="SMART SCALE SETUP" tone="green" />
+    <View style={{ flexDirection: "row", gap: 6 }}>{steps.map((_, index) => <View key={index} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: index <= step ? colors.primary : colors.divider }} />)}</View>
+    <Card>
+      <View style={s.visualRow}><View style={s.visualIcon}><Bluetooth color={colors.primary} size={20} /></View><Text style={s.cardTitle}>{steps[step].title}</Text></View>
+      <Muted>{steps[step].body}</Muted>
+      {step < steps.length - 1 ? <Button title="Next" onPress={() => setStep(value => value + 1)} /> : null}
+    </Card>
+    {step === steps.length - 1 ? <Card>
+      <Text style={s.cardTitle}>{connected ? "Scale connected" : "Confirm Bluetooth pairing"}</Text>
+      <Muted>{connected ? "Your smart scale is now linked to Yuktha." : "Pair the scale over Bluetooth in the manufacturer app, then confirm here."}</Muted>
+      {!connected ? <Button title={connecting ? "Connecting..." : "I've Paired My Scale"} disabled={connecting} onPress={confirmPaired} /> : <Button title="Done" onPress={() => navigation.goBack()} />}
+    </Card> : null}
+  </ScrollView></SafeAreaView></Screen>;
+}

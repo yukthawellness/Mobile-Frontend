@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Bell, Camera, Check, ChevronLeft, HeartPulse, Lock, Plus, Shield, Sparkles } from "lucide-react-native";
+import { Bell, Camera, Check, ChevronLeft, Droplets, HeartPulse, Lock, Minus, Plus, Shield, Sparkles } from "lucide-react-native";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, Screen, Title } from "../components";
+import { RingGauge } from "../components/dataViz";
 import { demoNotifications, demoPrograms } from "../demoData";
 import { colors, spacing } from "../theme";
 import { openPublicPolicy, PUBLIC_POLICIES } from "../legal";
@@ -12,9 +13,11 @@ const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 
 const initialProfile = {
   name: "", age: "28", gender: "Female", height: "163", weight: "79",
-  goals: [] as string[], activity: "", sleep: "", conditions: [] as string[],
+  goals: [] as string[], activity: "", sleep: "7", conditions: [] as string[],
   onMedication: null as null | boolean, medications: [] as string[],
-  water: "", stress: "", diet: "", cycleRegularity: ""
+  water: "", stress: "", diet: "", cycleRegularity: "",
+  mealsPerDay: "3", allergies: [] as string[], dietHabits: [] as string[],
+  lastPeriodDate: "", cycleLength: "", flowIntensity: "", cycleSymptoms: [] as string[]
 };
 
 const stepMeta = [
@@ -32,7 +35,7 @@ const stepMeta = [
   ["Medication", "Any current medication?"],
   ["Water", "Daily water intake."],
   ["Stress", "Stress level."],
-  ["Diet", "Preferred diet."],
+  ["Diet", "Preferred diet and eating pattern."],
   ["Women's Health", "Cycle health context."],
   ["Analysis", "Creating your AI health profile."]
 ];
@@ -73,7 +76,14 @@ export function OnboardingScreen() {
           waterLitres: form.water,
           stressLevel: form.stress,
           diet: form.diet,
+          mealsPerDay: form.mealsPerDay,
+          allergies: form.allergies,
+          dietHabitsToImprove: form.dietHabits,
           cycleRegularity: form.cycleRegularity,
+          lastPeriodDate: form.lastPeriodDate || undefined,
+          cycleLength: form.cycleLength,
+          flowIntensity: form.flowIntensity,
+          cycleSymptoms: form.cycleSymptoms,
           aiAlgorithms: "local-health-engine-v1"
         }
       });
@@ -125,32 +135,64 @@ export function OnboardingScreen() {
 
 function renderStep(step: number, form: typeof initialProfile, setForm: React.Dispatch<React.SetStateAction<typeof initialProfile>>, accepted: boolean, setAccepted: (v: boolean) => void, aiAccepted: boolean, setAiAccepted: (v: boolean) => void, analysisStep: number) {
   const set = (patch: Partial<typeof form>) => setForm(f => ({ ...f, ...patch }));
-  const toggleArray = (key: "goals" | "conditions" | "medications", value: string) => setForm(f => ({ ...f, [key]: f[key].includes(value) ? f[key].filter(x => x !== value) : [...f[key], value] }));
+  const toggleArray = (key: "goals" | "conditions" | "medications" | "allergies" | "dietHabits" | "cycleSymptoms", value: string) => setForm(f => ({ ...f, [key]: f[key].includes(value) ? f[key].filter(x => x !== value) : [...f[key], value] }));
   if (step === 0) return <><Shield color={colors.green} size={44} /><Title>Your privacy, our promise.</Title><Muted>Health data stays encrypted and controlled by you. When enabled, minimized health context may be sent to the configured AI provider for personalized wellness guidance.</Muted>{["Direct identifiers excluded from AI requests", "Deterministic safety rules remain in control", "AI is not diagnosis or emergency monitoring", "Complete data control"].map(x => <Checklist key={x} label={x} />)}<View style={{ gap: 8 }}>{PUBLIC_POLICIES.map(policy => <Pressable key={policy.key} accessibilityRole="link" onPress={() => void openPublicPolicy(policy).catch(error => Alert.alert("Could not open policy", error.message))}><Text selectable style={{ color: colors.primary, fontWeight: "800" }}>Review {policy.title}</Text></Pressable>)}</View><Choice label="Required: I agree to the Privacy Policy and Terms of Use" selected={accepted} onPress={() => setAccepted(!accepted)} /><Choice label="Optional: AI health personalization" selected={aiAccepted} onPress={() => setAiAccepted(!aiAccepted)} /></>;
-  if (step === 1) return <><Sparkles color={colors.purple} size={44} /><Title>Let's build your personal health profile</Title><Muted>Answer a few quick questions so Yuktha can create a personalised health journey.</Muted><Card><Text style={s.cardTitle}>Includes</Text><Muted>Profile, lifestyle, symptoms, medication, water, stress, diet, women's health and AI analysis.</Muted></Card></>;
+  if (step === 1) return <><Sparkles color={colors.purple} size={44} /><Title>Let's build your personal health profile</Title><Muted>Answer a few quick questions so Yuktha can create a personalised health journey.</Muted><Card><Text style={s.cardTitle}>Includes</Text><Muted>Profile, lifestyle, symptoms, medication, water, stress, diet, women's health and AI analysis.</Muted></Card><View style={s.statsRow}><Text style={s.statChip}>⏱ 2-3 min</Text><Text style={s.statChip}>📊 0% done</Text><Text style={s.statChip}>🔒 Private</Text></View></>;
   if (step === 2) return <><Title>What should we call you?</Title><Field value={form.name} onChangeText={name => set({ name })} placeholder="Full name" />{form.name.trim().length > 1 ? <Card><Text style={s.cardTitle}>Nice to meet you, {form.name.trim().split(" ")[0]}.</Text></Card> : null}</>;
-  if (step === 3) return <><Title>How old are you?</Title><Field value={form.age} onChangeText={age => set({ age })} keyboardType="number-pad" placeholder="Age" /><OptionGrid items={["18", "24", "29", "35", "42", "50"]} selected={form.age} onPress={age => set({ age })} /></>;
-  if (step === 4) return <><Title>Which best describes you?</Title><OptionGrid items={["Female", "Male", "Non-binary", "Prefer not to say"]} selected={form.gender} onPress={gender => set({ gender })} /></>;
-  if (step === 5) return <><Title>How tall are you?</Title><Field value={form.height} onChangeText={height => set({ height })} keyboardType="decimal-pad" placeholder="Height in cm" /><MetricPreview label="Height" value={`${form.height || "--"} cm`} /></>;
-  if (step === 6) return <><Title>What is your current weight?</Title><Field value={form.weight} onChangeText={weight => set({ weight })} keyboardType="decimal-pad" placeholder="Weight in kg" /><MetricPreview label="BMI estimate" value={bmi(form.height, form.weight)} /></>;
-  if (step === 7) return <><Title>What are your top goals?</Title><Muted>Select up to 5 goals that matter most to you.</Muted><OptionGrid multi items={["Reverse my PCOS", "Control blood sugar", "Lose body fat", "Improve skin", "Reduce inflammation", "General wellness"]} selected={form.goals} onPress={x => toggleArray("goals", x)} /></>;
-  if (step === 8) return <><Title>How active are you?</Title><OptionGrid items={["Sedentary", "Light", "Moderate", "Active"]} selected={form.activity} onPress={activity => set({ activity })} /></>;
-  if (step === 9) return <><Title>Average sleep?</Title><OptionGrid items={["Less than 5h", "5-6 hours", "6-7 hours", "7-8 hours", "8+ hours"]} selected={form.sleep} onPress={sleep => set({ sleep })} /></>;
+  if (step === 3) return <><Title>How old are you?</Title><Stepper value={Number(form.age) || 18} min={13} max={90} onChange={value => set({ age: String(value) })} unit="years" /><OptionGrid items={["18", "24", "29", "35", "42", "50"]} selected={form.age} onPress={age => set({ age })} /></>;
+  if (step === 4) return <><Title>Which best describes you?</Title><OptionGrid items={["Female", "Male", "Non-binary", "Prefer not to say"]} icons={{ Female: "♀️", Male: "♂️", "Non-binary": "⚧", "Prefer not to say": "🤍" }} selected={form.gender} onPress={gender => set({ gender })} /></>;
+  if (step === 5) return <><Title>How tall are you?</Title><Stepper value={Number(form.height) || 163} min={120} max={210} onChange={value => set({ height: String(value) })} unit="cm" /><MetricPreview label="Height" value={`${form.height || "--"} cm`} /></>;
+  if (step === 6) return <><Title>What is your current weight?</Title><Stepper value={Number(form.weight) || 79} min={30} max={180} step={0.5} onChange={value => set({ weight: String(value) })} unit="kg" formatValue={v => v.toFixed(1)} /><GlassCard contentStyle={{ alignItems: "center", gap: 6 }}><RingGauge value={Math.min(40, Math.max(0, Number(bmi(form.height, form.weight)) || 0))} max={40} centerLabel={bmi(form.height, form.weight)} caption={bmiLabel(form.height, form.weight)} /></GlassCard></>;
+  if (step === 7) return <><Title>What are your top goals?</Title><Muted>Select every goal that matters to you.</Muted><OptionGrid multi items={["Reverse my PCOS", "Control blood sugar", "Lose body fat", "Improve skin", "Reduce inflammation", "General wellness", "Better sleep", "Manage thyroid", "Reduce stress", "Build muscle"]} icons={{ "Reverse my PCOS": "🌸", "Control blood sugar": "🩸", "Lose body fat": "⚖️", "Improve skin": "✨", "Reduce inflammation": "🛡️", "General wellness": "💚", "Better sleep": "🌙", "Manage thyroid": "🦋", "Reduce stress": "🧘", "Build muscle": "💪" }} selected={form.goals} onPress={x => toggleArray("goals", x)} /></>;
+  if (step === 8) return <><Title>How active are you?</Title><OptionGrid items={["Sedentary", "Light", "Moderate", "Active"]} descriptions={{ Sedentary: "Mostly sitting, little planned exercise", Light: "Light exercise 1-2 days a week", Moderate: "Moderate exercise 3-4 days a week", Active: "Intense exercise 5+ days a week" }} selected={form.activity} onPress={activity => set({ activity })} /></>;
+  if (step === 9) { const hours = Number(form.sleep) || 7; return <><Title>How much do you sleep?</Title><Stepper value={hours} min={4} max={11} step={0.5} onChange={value => set({ sleep: String(value) })} unit="hours" formatValue={v => v.toFixed(1)} /><Card><Text style={s.cardTitle}>{sleepFeedback(hours)}</Text></Card></>; }
   if (step === 10) return <><Title>Select health conditions</Title><Muted>Select all that apply.</Muted><OptionGrid multi items={["Diabetes Type 2", "PCOS", "Prediabetes", "Autoimmune", "Thyroid", "None", "Other"]} selected={form.conditions} onPress={x => toggleArray("conditions", x)} /></>;
   if (step === 11) return <><Title>Any current medication?</Title><OptionGrid items={["Yes", "No"]} selected={form.onMedication === null ? "" : form.onMedication ? "Yes" : "No"} onPress={x => set({ onMedication: x === "Yes" })} />{form.onMedication ? <OptionGrid multi items={["Metformin", "Thyroxine", "Vitamin D", "Inositol", "Magnesium"]} selected={form.medications} onPress={x => toggleArray("medications", x)} /> : null}</>;
-  if (step === 12) return <><Title>Daily water intake?</Title><OptionGrid items={["Less than 1L", "1-2L", "2-3L", "More than 3L"]} selected={form.water} onPress={water => set({ water })} /></>;
-  if (step === 13) return <><Title>How stressed do you usually feel?</Title><OptionGrid items={["Very calm", "Mostly calm", "Moderate stress", "Often stressed", "Very stressed"]} selected={form.stress} onPress={stress => set({ stress })} /></>;
-  if (step === 14) return <><Title>Preferred diet?</Title><OptionGrid items={["Vegetarian", "Non-Vegetarian", "Eggetarian", "Vegan", "Mixed Diet"]} selected={form.diet} onPress={diet => set({ diet })} /></>;
-  if (step === 15) return <><Title>How regular are your cycles?</Title><OptionGrid items={["Regular", "Occasionally Irregular", "Very Irregular", "Currently Pregnant", "Post-Menopause", "Prefer not to answer"]} selected={form.cycleRegularity} onPress={cycleRegularity => set({ cycleRegularity })} /></>;
+  if (step === 12) return <><Title>Daily water intake?</Title><OptionGrid items={["Less than 1L", "1-2L", "2-3L", "More than 3L"]} icons={{ "Less than 1L": "💧", "1-2L": "💧💧", "2-3L": "💧💧💧", "More than 3L": "💧💧💧💧" }} selected={form.water} onPress={water => set({ water })} /></>;
+  if (step === 13) return <><Title>How stressed do you usually feel?</Title><EmojiScale options={[{ value: "Very calm", emoji: "😌" }, { value: "Mostly calm", emoji: "🙂" }, { value: "Moderate stress", emoji: "😐" }, { value: "Often stressed", emoji: "😟" }, { value: "Very stressed", emoji: "😣" }]} selected={form.stress} onSelect={stress => set({ stress })} /></>;
+  if (step === 14) return <><Title>Preferred diet and eating pattern</Title><OptionGrid items={["Vegetarian", "Non-Vegetarian", "Eggetarian", "Vegan", "Mixed Diet"]} selected={form.diet} onPress={diet => set({ diet })} /><Text style={s.subLabel}>Meals per day</Text><Stepper value={Number(form.mealsPerDay) || 3} min={1} max={6} onChange={value => set({ mealsPerDay: String(value) })} /><Text style={s.subLabel}>Food allergies (optional)</Text><OptionGrid multi items={["Nuts", "Dairy", "Gluten", "Soy", "Shellfish", "Eggs", "None"]} selected={form.allergies} onPress={x => toggleArray("allergies", x)} /><Text style={s.subLabel}>What would you like to improve? (optional)</Text><OptionGrid multi items={["Skipping meals", "Late night eating", "Sugar cravings", "Portion control", "Emotional eating", "Not enough vegetables"]} selected={form.dietHabits} onPress={x => toggleArray("dietHabits", x)} /></>;
+  if (step === 15) return <><Title>How regular are your cycles?</Title><OptionGrid items={["Regular", "Occasionally Irregular", "Very Irregular", "Currently Pregnant", "Post-Menopause", "Prefer not to answer"]} selected={form.cycleRegularity} onPress={cycleRegularity => set({ cycleRegularity })} /><Text style={s.subLabel}>First day of last period (optional)</Text><Field value={form.lastPeriodDate} onChangeText={lastPeriodDate => set({ lastPeriodDate })} placeholder="YYYY-MM-DD" /><Text style={s.subLabel}>Typical cycle length</Text><OptionGrid items={["Less than 21 days", "21-35 days", "More than 35 days", "Not sure"]} selected={form.cycleLength} onPress={cycleLength => set({ cycleLength })} /><Text style={s.subLabel}>Typical flow intensity</Text><OptionGrid items={["Light", "Moderate", "Heavy", "Varies"]} selected={form.flowIntensity} onPress={flowIntensity => set({ flowIntensity })} /><Text style={s.subLabel}>Common symptoms (optional)</Text><OptionGrid multi items={["Cramps", "Bloating", "Mood swings", "Headaches", "Fatigue", "Acne", "Back pain", "Tender joints", "None"]} selected={form.cycleSymptoms} onPress={x => toggleArray("cycleSymptoms", x)} /></>;
   const tasks = ["Calculating BMI", "Analysing lifestyle", "Understanding health risks", "Personalising nutrition", "Building digital twin", "Generating health score", "Preparing recommendations"];
   return <><HeartPulse color={colors.rose} size={48} /><Title>Creating your AI health profile</Title><Badge label="LOCAL HEALTH ENGINE" tone="purple" />{tasks.map((x, i) => <Checklist key={x} label={x} done={i <= analysisStep} />)}</>;
 }
 
-function OptionGrid({ items, selected, onPress, multi = false }: { items: string[]; selected: string | string[]; onPress: (x: string) => void; multi?: boolean }) {
+function Stepper({ value, onChange, min, max, step = 1, unit, formatValue }: { value: number; onChange: (v: number) => void; min: number; max: number; step?: number; unit?: string; formatValue?: (v: number) => string }) {
+  const round = (v: number) => Math.round(v * 100) / 100;
+  return <View style={s.stepperRow}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Decrease" onPress={() => onChange(round(Math.max(min, value - step)))} style={s.stepperBtn}><Minus color={colors.text} size={20} /></Pressable>
+    <View style={s.stepperValueWrap}><Text style={s.stepperValue}>{formatValue ? formatValue(value) : value}</Text>{unit ? <Text style={s.stepperUnit}>{unit}</Text> : null}</View>
+    <Pressable accessibilityRole="button" accessibilityLabel="Increase" onPress={() => onChange(round(Math.min(max, value + step)))} style={s.stepperBtn}><Plus color={colors.text} size={20} /></Pressable>
+  </View>;
+}
+
+function EmojiScale({ options, selected, onSelect }: { options: { value: string; emoji: string }[]; selected: string; onSelect: (v: string) => void }) {
+  return <View style={s.emojiRow}>{options.map(opt => {
+    const active = selected === opt.value;
+    return <Pressable key={opt.value} accessibilityRole="radio" accessibilityState={{ checked: active }} onPress={() => onSelect(opt.value)} style={[s.emojiBtn, active && s.emojiBtnActive]}><Text style={s.emojiGlyph}>{opt.emoji}</Text><Text style={[s.emojiLabel, active && { color: colors.primary }]}>{opt.value}</Text></Pressable>;
+  })}</View>;
+}
+
+function sleepFeedback(hours: number) {
+  if (hours < 6) return "Insufficient sleep";
+  if (hours < 7) return "Below optimal";
+  if (hours <= 9) return "Excellent range";
+  return "Long sleeper";
+}
+
+function bmiLabel(height: string, weight: string) {
+  const value = Number(bmi(height, weight));
+  if (!value) return "Enter height and weight";
+  if (value < 18.5) return "Underweight";
+  if (value < 25) return "Normal";
+  if (value < 30) return "Overweight";
+  return "Obese";
+}
+
+function OptionGrid({ items, selected, onPress, multi = false, icons, descriptions }: { items: string[]; selected: string | string[]; onPress: (x: string) => void; multi?: boolean; icons?: Record<string, string>; descriptions?: Record<string, string> }) {
   const selectedCount = Array.isArray(selected) ? selected.length : 0;
   return <View style={{ gap: 10 }}>{multi ? <Text style={s.selectionCount}>{selectedCount} selected</Text> : null}<View style={s.optionGrid}>{items.map(x => {
     const active = Array.isArray(selected) ? selected.includes(x) : selected === x;
-    return <Pressable key={x} accessibilityRole={multi ? "checkbox" : "radio"} accessibilityState={{ checked: active }} onPress={() => onPress(x)} style={({ pressed }) => [s.option, active && s.optionActive, pressed && s.pressedOption]}><View style={[s.checkbox, active && s.checkboxActive]}>{active ? <Check color="white" size={16} /> : null}</View><Text style={s.optionLabel}>{x}</Text></Pressable>;
+    return <Pressable key={x} accessibilityRole={multi ? "checkbox" : "radio"} accessibilityState={{ checked: active }} onPress={() => onPress(x)} style={({ pressed }) => [s.option, active && s.optionActive, pressed && s.pressedOption]}>{icons?.[x] ? <Text style={s.optionIcon}>{icons[x]}</Text> : <View style={[s.checkbox, active && s.checkboxActive]}>{active ? <Check color="white" size={16} /> : null}</View>}<View style={{ flex: 1 }}><Text style={s.optionLabel}>{x}</Text>{descriptions?.[x] ? <Text style={s.optionDescription}>{descriptions[x]}</Text> : null}</View>{icons?.[x] && active ? <Check color={colors.primary} size={18} /> : null}</Pressable>;
   })}</View></View>;
 }
 
@@ -285,4 +327,19 @@ const s = StyleSheet.create({
   pillActive: { color: colors.primary, backgroundColor: "rgba(155,35,53,.09)", borderColor: colors.primary },
   unread: { borderColor: colors.primary }
   ,iconTitle: { flexDirection: "row", alignItems: "center", gap: 9 }
+  ,optionIcon: { fontSize: 22, marginRight: 2 }
+  ,optionDescription: { color: colors.muted, fontSize: 12, marginTop: 2 }
+  ,subLabel: { color: colors.text, fontWeight: "800", fontSize: 14, marginTop: 8 }
+  ,statsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }
+  ,statChip: { color: colors.muted, fontSize: 12, fontWeight: "700", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: "rgba(234,246,243,.85)", overflow: "hidden" }
+  ,stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 20, paddingVertical: 12 }
+  ,stepperBtn: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }
+  ,stepperValueWrap: { alignItems: "center", minWidth: 96 }
+  ,stepperValue: { color: colors.text, fontSize: 34, fontWeight: "900", fontVariant: ["tabular-nums"] }
+  ,stepperUnit: { color: colors.muted, fontSize: 12, fontWeight: "700", marginTop: 2 }
+  ,emojiRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 }
+  ,emojiBtn: { width: "18%", minWidth: 60, alignItems: "center", gap: 4, paddingVertical: 10, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card }
+  ,emojiBtnActive: { borderColor: colors.primary, backgroundColor: "rgba(155,35,53,.09)" }
+  ,emojiGlyph: { fontSize: 28 }
+  ,emojiLabel: { color: colors.muted, fontSize: 9, fontWeight: "700", textAlign: "center" }
 });
