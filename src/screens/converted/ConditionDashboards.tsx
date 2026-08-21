@@ -52,7 +52,7 @@ function HeroShell({ icon: Icon, tone, eyebrow, title, healthScore, statusLine, 
       {healthScore != null ? <RingGauge value={healthScore} color={tone} caption="Health score" /> : null}
     </View>
     {children}
-    {hideCta ? null : <Pressable accessibilityRole="button" onPress={() => navigation.navigate("ConditionDashboard", { programKey })} style={[styles.cta, { backgroundColor: tone }]}><Text style={styles.ctaText}>View Full Dashboard</Text></Pressable>}
+    {hideCta ? null : <Pressable accessibilityRole="button" onPress={() => navigation.push("ConditionDashboard", { programKey })} style={[styles.cta, { backgroundColor: tone }]}><Text style={styles.ctaText}>View Full Dashboard</Text></Pressable>}
   </GlassCard>;
 }
 
@@ -232,12 +232,12 @@ function ExploreProgramsSection({ programs, programKey, navigation }: { programs
   if (!items.length) return null;
   return <Card>
     <Text style={styles.sectionTitle}>Explore other programmes</Text>
-    {items.map(item => <Pressable key={item._id} accessibilityRole="button" onPress={() => navigation.navigate("ProgramLanding", { programKey: item.key })}><View style={styles.listRow}><Text style={styles.listRowTitle}>{item.name}</Text><Muted>{item.tagline}</Muted></View></Pressable>)}
+    {items.map(item => <Pressable key={item._id} accessibilityRole="button" onPress={() => navigation.push("ProgramLanding", { programKey: item.key })}><View style={styles.listRow}><Text style={styles.listRowTitle}>{item.name}</Text><Muted>{item.tagline}</Muted></View></Pressable>)}
   </Card>;
 }
 
 function ProgramPlanLink({ navigation, programKey }: { navigation: any; programKey: string }) {
-  return <Pressable accessibilityRole="button" onPress={() => navigation.navigate("ProgramDashboard", { programKey })}><Card><Text style={styles.sectionTitle}>Program plan & trackers</Text><Muted>Open your structured today plan, trackers, labs and milestones.</Muted></Card></Pressable>;
+  return <Pressable accessibilityRole="button" onPress={() => navigation.push("ProgramDashboard", { programKey })}><Card><Text style={styles.sectionTitle}>Program plan & trackers</Text><Muted>Open your structured today plan, trackers, labs and milestones.</Muted></Card></Pressable>;
 }
 
 export function PCOSDashboardScreen({ navigation, route }: NavProps) {

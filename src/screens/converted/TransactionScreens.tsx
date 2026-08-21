@@ -70,7 +70,7 @@ export function OrderConfirmationScreen({ navigation, route }: NavProps) {
     <Card><View style={{ alignItems: "center", gap: 10, paddingVertical: 10 }}><CheckCircle2 color={colors.green} size={52} /><Text style={s.big}>Payment Successful</Text><Muted>{orderId ? `Order ${String(orderId).slice(-8).toUpperCase()}` : "Your order is confirmed."}</Muted><Badge label="ESTIMATED DELIVERY: 5-7 BUSINESS DAYS" tone="green" /></View></Card>
     <Card><Text style={s.cardTitle}>Order summary</Text>{items.map((it: any, index: number) => <View key={it._id || index} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}><Muted>{it.productId?.name || "Product"} x{it.qty || 1}</Muted></View>)}{total != null ? <View style={{ borderTopWidth: 1, borderTopColor: colors.divider, marginTop: 8, paddingTop: 8, flexDirection: "row", justifyContent: "space-between" }}><Text style={s.cardTitle}>Total paid</Text><Text style={s.big}>Rs {total}</Text></View> : null}</Card>
     <Button title="Go to Dashboard" onPress={() => navigation.navigate("Tabs", { screen: "Home" })} />
-    <Button title="Track Order" icon={Truck} onPress={() => navigation.navigate("Utility", { type: "orders" })} />
+    <Button title="Track Order" icon={Truck} onPress={() => navigation.push("Utility", { type: "orders" })} />
     <Button title="Download Receipt" icon={Package} onPress={downloadReceipt} />
   </ScrollView></SafeAreaView></Screen>;
 }
@@ -95,6 +95,6 @@ export function PaymentConfirmationScreen({ navigation, route }: NavProps) {
       {plan.durationMonths ? <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}><Muted>End date</Muted><Text style={s.white}>{endDate.toLocaleDateString()}</Text></View> : null}
       {plan.priceInInr != null ? <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}><Muted>Amount paid</Muted><Text style={s.price}>Rs {plan.priceInInr}</Text></View> : null}
     </Card>
-    <Button title="Go to My Dashboard" onPress={() => navigation.navigate("ConditionDashboard", { programKey: themeKey })} />
+    <Button title="Go to My Dashboard" onPress={() => navigation.push("ConditionDashboard", { programKey: themeKey })} />
   </ScrollView></SafeAreaView></Screen>;
 }

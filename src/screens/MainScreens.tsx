@@ -19,7 +19,7 @@ export function HomeScreen({ navigation }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [insight, setInsight] = useState(localInsight("pcos"));
+  const [insight, setInsight] = useState(localInsight("wellness"));
   const [health, setHealth] = useState<any>(null);
   const [guidance, setGuidance] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
@@ -32,30 +32,29 @@ export function HomeScreen({ navigation }: any) {
     setLoadError("");
     if (syncDevice) await syncHealthData().catch(() => undefined);
     const get = syncDevice ? api.getFresh : api.get;
+    const subscriptionsResult = await get<any[]>("/subscriptions").catch(() => null);
+    const active = subscriptionsResult?.find(row => row.status === "active" && (!row.currentPeriodEnd || new Date(row.currentPeriodEnd) > new Date())) || null;
+    setSubscription(active);
+    const activeProgramKey = active?.programKey || "wellness";
+    if (active) api.post<any>("/ai/personalized-guidance", { programKey: activeProgramKey }).then(setGuidance).catch(() => undefined);
     const results = await Promise.allSettled([
-      get<any[]>("/subscriptions"),
       get<any>("/ai/capabilities"),
-      get<any>("/ai/insight?programKey=pcos"),
+      get<any>(`/ai/insight?programKey=${encodeURIComponent(activeProgramKey)}`),
       get<any[]>("/programs"),
       get<any[]>("/store/products"),
       get<any>("/tracking/reminders/adherence"),
       get<any[]>("/telehealth/appointments"),
       get<any>("/devices/health/summary")
     ]);
-    if (results[0].status === "fulfilled") {
-      const active = results[0].value.find(row => row.status === "active" && (!row.currentPeriodEnd || new Date(row.currentPeriodEnd) > new Date())) || null;
-      setSubscription(active);
-      if (active) api.post<any>("/ai/personalized-guidance", { programKey: active.programKey || "wellness" }).then(setGuidance).catch(() => undefined);
-    }
-    if (results[1].status === "fulfilled") setAiCapabilities(results[1].value);
-    if (results[2].status === "fulfilled") setInsight(results[2].value);
-    if (results[3].status === "fulfilled") setRecommendedPrograms(results[3].value.filter(row => row.status === "active").slice(0, 2));
-    if (results[4].status === "fulfilled") setRecommendedProducts(results[4].value.slice(0, 2));
-    if (results[5].status === "fulfilled") setDashboardAdherence(results[5].value);
-    if (results[6].status === "fulfilled") setNextAppointment(results[6].value.find(row => ["booked", "confirmed"].includes(row.status)) || null);
-    if (results[7].status === "fulfilled") setHealth(results[7].value);
-    const failures = results.filter(result => result.status === "rejected").length;
-    if (failures === results.length) setLoadError("We couldn’t refresh your dashboard. Check your connection and try again.");
+    if (results[0].status === "fulfilled") setAiCapabilities(results[0].value);
+    if (results[1].status === "fulfilled") setInsight(results[1].value);
+    if (results[2].status === "fulfilled") setRecommendedPrograms(results[2].value.filter(row => row.status === "active").slice(0, 2));
+    if (results[3].status === "fulfilled") setRecommendedProducts(results[3].value.slice(0, 2));
+    if (results[4].status === "fulfilled") setDashboardAdherence(results[4].value);
+    if (results[5].status === "fulfilled") setNextAppointment(results[5].value.find(row => ["booked", "confirmed"].includes(row.status)) || null);
+    if (results[6].status === "fulfilled") setHealth(results[6].value);
+    const failures = (subscriptionsResult ? 0 : 1) + results.filter(result => result.status === "rejected").length;
+    if (failures === results.length + 1) setLoadError("We couldn’t refresh your dashboard. Check your connection and try again.");
     else if (failures) setLoadError("Some information could not be refreshed. Your available data is shown below.");
     setLastUpdated(new Date());
   };
@@ -70,18 +69,18 @@ export function HomeScreen({ navigation }: any) {
     { icon: Moon, label: "Sleep", value: metrics.sleepHours == null ? "--" : Number(metrics.sleepHours).toFixed(1), sub: "hrs" },
     { icon: Zap, label: "Steps", value: metrics.steps == null ? "--" : Number(metrics.steps).toLocaleString(), sub: health?.capturedAt ? `Synced ${new Date(health.capturedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Connect a device" }
   ];
-  const utility = (type: string) => navigation.navigate("Utility", { type });
+  const utility = (type: string) => navigation.push("Utility", { type });
   const programKey = subscription?.programKey || "wellness";
   const programNames: Record<string, string> = { pcos: "PCOS Reversal", metabolic: "Metabolic Reset", metabolic_reset: "Metabolic Reset", diabetes: "Diabetes Care", beauty: "Beauty From Within", autoimmune: "Autoimmune Support", wellness: "Everyday Wellness" };
   const setup = [
-    { label: "Complete your health assessment", done: Boolean(user?.profile?.onboarding?.completed), action: () => navigation.navigate("ProgramLanding", { programKey }) },
+    { label: "Complete your health assessment", done: Boolean(user?.profile?.onboarding?.completed), action: () => navigation.push("ProgramLanding", { programKey }) },
     { label: "Connect a health device", done: Boolean(health?.capturedAt), action: () => utility("devices") },
     { label: "Create your first reminder", done: Boolean(dashboardAdherence?.activeReminders), action: () => navigation.navigate("AddReminder") }
   ];
   const setupDone = setup.filter(item => item.done).length;
   const todayActions = [
     { title: "Daily tracking", detail: dashboardAdherence ? `${dashboardAdherence.adherencePct}% adherence over ${dashboardAdherence.days} days` : "Log symptoms, meals and medication", action: () => navigation.navigate("Track") },
-    { title: "Personalized guidance", detail: guidance?.summary || "Review today’s nutrition and lifestyle focus", action: () => navigation.navigate("AIAssistant", { programKey }) },
+    { title: "Personalized guidance", detail: guidance?.summary || "Review today’s nutrition and lifestyle focus", action: () => navigation.push("AIAssistant", { programKey }) },
     ...(nextAppointment ? [{ title: "Upcoming consultation", detail: new Date(nextAppointment.scheduledAt).toLocaleString(), action: () => utility("appointments") }] : [])
   ];
   if (loading) return <Screen><SafeAreaView style={s.center}><ActivityIndicator color={colors.primary} size="large" /><Text selectable style={s.cardTitle}>Preparing your dashboard</Text><Muted>Bringing together your plan, tracking and latest health information.</Muted></SafeAreaView></Screen>;
@@ -90,7 +89,7 @@ export function HomeScreen({ navigation }: any) {
     contentContainerStyle={s.content}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="white" />}
   >
-    <View style={s.row}><View style={{ flex: 1 }}><Muted>Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"},</Muted><Title>{user?.profile?.name || "Yuktha Member"}</Title><Text selectable style={s.date}>{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Ask Yuktha AI" onPress={() => navigation.navigate("AIAssistant", { programKey })} style={s.aiButton}><Sparkles color="white" size={20} /></Pressable></View>
+    <View style={s.row}><View style={{ flex: 1 }}><Muted>Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"},</Muted><Title>{user?.profile?.name || "Yuktha Member"}</Title><Text selectable style={s.date}>{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Ask Yuktha AI" onPress={() => navigation.push("AIAssistant", { programKey })} style={s.aiButton}><Sparkles color="white" size={20} /></Pressable></View>
     <ConditionDashboardHero navigation={navigation} programKey={programKey} programName={programNames[programKey] || "Everyday Wellness"} healthScore={score} healthStatus={status} adherencePct={dashboardAdherence?.adherencePct ?? null} guidanceSummary={guidance?.summary} nextAppointmentAt={nextAppointment?.scheduledAt ?? null} metrics={metrics} />
     {loadError ? <Card style={s.notice}><View style={s.iconTitle}><AlertCircle color={colors.gold} size={20} /><Text selectable style={s.cardTitle}>Dashboard partially updated</Text></View><Muted>{loadError}</Muted><Pressable accessibilityRole="button" onPress={() => loadDashboard()} style={s.retry}><RefreshCw color={colors.primary} size={16} /><Text style={s.add}>Try again</Text></Pressable></Card> : null}
     <GlassCard contentStyle={{ gap: 14 }}><View style={s.row}><View style={{ flex: 1 }}><Muted>TODAY</Muted><Text selectable style={s.sectionTitle}>Your next best actions</Text></View><Text selectable style={s.date}>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</Text></View>{todayActions.map(item => <Pressable key={item.title} accessibilityRole="button" onPress={item.action} style={({ pressed }) => [s.todayRow, pressed && { opacity: .7 }]}><CheckCircle2 color={colors.green} size={21} /><View style={{ flex: 1 }}><Text selectable style={s.todayTitle}>{item.title}</Text><Muted>{item.detail}</Muted></View><ChevronRight color={colors.muted} size={20} /></Pressable>)}</GlassCard>
@@ -99,12 +98,11 @@ export function HomeScreen({ navigation }: any) {
     <View style={s.grid}>{stats.map(({ icon: Icon, ...x }) => <Card key={x.label} style={s.stat}><Icon size={16} color={colors.rose} /><Muted>{x.label}</Muted><Text style={s.statValue}>{x.value}</Text><Text style={s.date}>{x.sub}</Text></Card>)}</View>
     <GlassCard><View style={s.iconTitle}><Sparkles color={colors.gold} size={18} /><Text selectable style={s.cardTitle}>Why you’re seeing this</Text></View><Muted>{insight.nextActions?.[0] || insight.recommendation}</Muted><Text selectable style={s.disclaimer}>Based on your program and available wellness data. Educational guidance only—not a diagnosis.</Text></GlassCard>
     <Card><Text selectable style={s.cardTitle}>Smart app features included</Text><Muted>Assessment reports, meal analysis, lifestyle advice, dashboard intelligence and periodic vital insights are available with your Yuktha account. Product purchases do not unlock digital features.</Muted></Card>
-    <Pressable onPress={() => navigation.navigate("ProgramDashboard", { programKey })}><Card><Text style={s.cardTitle}>{programNames[programKey] || "Your Wellness Program"}</Text><Muted>{subscription ? `${subscription.planLabel} physical bundle - ${subscription.status}` : "Complete an assessment to personalize your wellness journey. Product bundles are optional."}</Muted><View style={s.progress}><View style={[s.progressFill, { width: subscription ? "12%" : "4%" }]} /></View><Text style={s.date}>{subscription?.currentPeriodEnd ? `Bundle period ends ${new Date(subscription.currentPeriodEnd).toLocaleDateString()}` : "Start your personalized program"}</Text></Card></Pressable>
-    <Pressable onPress={() => navigation.navigate("AIAssistant", { programKey: "pcos" })}><GlassCard><View style={s.iconTitle}><Sparkles color={colors.gold} /><Text style={s.cardTitle}>AI health insight</Text></View><Muted>{insight.recommendation}</Muted></GlassCard></Pressable>
+    <Pressable onPress={() => navigation.push("AIAssistant", { programKey })}><GlassCard><View style={s.iconTitle}><Sparkles color={colors.gold} /><Text style={s.cardTitle}>AI health insight</Text></View><Muted>{insight.recommendation}</Muted></GlassCard></Pressable>
     {guidance ? <GlassCard><View style={s.iconTitle}><ClipboardList color={colors.primary} /><Text style={s.cardTitle}>Today&apos;s personalized plan</Text></View><Muted>{guidance.summary}</Muted><Text style={s.guidanceTitle}>Meal idea</Text><Muted>{guidance.mealPlan?.breakfast?.[0] || "Open your plan for meal guidance."}</Muted><Text style={s.guidanceTitle}>Activity</Text><Muted>{guidance.activityPlan?.[0] ? `${guidance.activityPlan[0].title} · ${guidance.activityPlan[0].durationMinutes} min · ${guidance.activityPlan[0].intensity}` : "Activity guidance will appear after health sync."}</Muted><Text style={s.disclaimer}>{guidance.disclaimer}</Text></GlassCard> : null}
     {subscription ? <Card><Text style={s.cardTitle}>Product bundle status</Text><Muted>Reminder adherence: {dashboardAdherence?.adherencePct ?? 0}%</Muted><Muted>{nextAppointment ? `Next consult: ${new Date(nextAppointment.scheduledAt).toLocaleString()}` : "No upcoming consultation"}</Muted><Muted>Digital reports, assessments and tracking remain available independently of this purchase.</Muted></Card> : null}
-    {!subscription && recommendedPrograms.length ? <View><Text style={s.cardTitle}>Recommended programs</Text>{recommendedPrograms.map(item => <Pressable key={item._id} onPress={() => navigation.navigate("ProgramLanding", { programKey: item.key })}><Card><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.tagline}</Muted></Card></Pressable>)}</View> : null}
-    {recommendedProducts.length ? <View><Text style={s.cardTitle}>Recommended from the store</Text>{recommendedProducts.map(item => <Pressable key={item._id} onPress={() => navigation.navigate("ProductDetail", { item })}><Card><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text></Card></Pressable>)}</View> : null}
+    {!subscription && recommendedPrograms.length ? <View><Text style={s.cardTitle}>Recommended programs</Text>{recommendedPrograms.map(item => <Pressable key={item._id} onPress={() => navigation.push("ProgramLanding", { programKey: item.key })}><Card><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.tagline}</Muted></Card></Pressable>)}</View> : null}
+    {recommendedProducts.length ? <View><Text style={s.cardTitle}>Recommended from the store</Text>{recommendedProducts.map(item => <Pressable key={item._id} onPress={() => navigation.push("ProductDetail", { item })}><Card><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text></Card></Pressable>)}</View> : null}
     <View style={s.quickGrid}>
       <Quick icon={ClipboardList} label="Tests" onPress={() => navigation.navigate("Tests")} />
       <Quick icon={Stethoscope} label="Experts" onPress={() => navigation.navigate("Experts")} />
@@ -120,7 +118,7 @@ export function StoreScreen({ navigation }: any) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(DEMO_MODE ? demoProducts : [])); }, []);
   const add = async (item: any) => { try { await api.post("/store/cart/items", { productId: item._id, qty: 1 }); navigation.navigate("Cart"); } catch (error) { Alert.alert("Could not add to cart", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Wellness Store</Title><Muted>Products selected for your health journey</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Open cart" hitSlop={12} onPress={() => navigation.navigate("Cart")}><ShoppingBag color={colors.rose} /></Pressable></View><FlatList contentInsetAdjustmentBehavior="automatic" data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.navigate("ProductDetail", { item })}><Card><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Wellness Store</Title><Muted>Products selected for your health journey</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Open cart" hitSlop={12} onPress={() => navigation.navigate("Cart")}><ShoppingBag color={colors.rose} /></Pressable></View><FlatList contentInsetAdjustmentBehavior="automatic" data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })}><Card><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
 export function TrackScreen({ navigation }: any) {
