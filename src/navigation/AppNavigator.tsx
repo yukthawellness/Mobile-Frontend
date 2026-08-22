@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from "react-native";
 import { DefaultTheme, NavigationContainer } from "@react-navigation/native";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import { HeartPulse, Home, ListChecks, ShoppingBag, User } from "lucide-react-native";
+import { ClipboardList, HeartPulse, Home, ListChecks, ShoppingBag, User } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth";
 import { colors } from "../theme";
@@ -64,6 +64,7 @@ function MainTabs() {
   const insets = useSafeAreaInsets();
   return <Tabs.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { fontSize: 10, fontWeight: "700" }, tabBarStyle: { position: "absolute", backgroundColor: "rgba(255,255,255,.96)", borderTopColor: colors.divider, height: 60 + insets.bottom, paddingTop: 7, paddingBottom: Math.max(insets.bottom, 6) } }}>
     <Tabs.Screen name="Home" getComponent={mainScreens.home} options={{ tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }} />
+    <Tabs.Screen name="Track" getComponent={mainScreens.track} options={{ tabBarIcon: ({ color, size }) => <ClipboardList color={color} size={size} /> }} />
     <Tabs.Screen name="Store" getComponent={mainScreens.store} options={{ tabBarIcon: ({ color, size }) => <ShoppingBag color={color} size={size} /> }} />
     <Tabs.Screen name="Programs" getComponent={programScreens.programs} options={{ tabBarIcon: ({ color, size }) => <HeartPulse color={color} size={size} /> }} />
     <Tabs.Screen name="Tests" getComponent={careScreens.tests} options={{ tabBarIcon: ({ color, size }) => <ListChecks color={color} size={size} /> }} />
