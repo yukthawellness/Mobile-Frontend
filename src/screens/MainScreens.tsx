@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, SafeArea
 import { Activity, AlertCircle, Camera, CheckCircle2, ChevronRight, Circle, ClipboardList, FileText, Heart, Moon, RefreshCw, Search, ShoppingBag, Sparkles, Stethoscope, Watch, Zap } from "lucide-react-native";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { Button, Card, GlassCard, Muted, Screen, Title } from "../components";
+import { Badge, Button, Card, GlassCard, Muted, Screen, Title } from "../components";
 import { demoProducts, demoReminders } from "../demoData";
 import { localInsight } from "../healthLogic";
 import { syncHealthData } from "../healthSync";
@@ -116,9 +116,17 @@ export function HomeScreen({ navigation }: any) {
 
 export function StoreScreen({ navigation }: any) {
   const [items, setItems] = useState<any[]>([]);
-  useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(DEMO_MODE ? demoProducts : [])); }, []);
-  const add = async (item: any) => { try { await api.post("/store/cart/items", { productId: item._id, qty: 1 }); navigation.navigate("Cart"); } catch (error) { Alert.alert("Could not add to cart", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Wellness Store</Title><Muted>Products selected for your health journey</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Open cart" hitSlop={12} onPress={() => navigation.navigate("Cart")}><ShoppingBag color={colors.rose} /></Pressable></View><FlatList contentInsetAdjustmentBehavior="automatic" data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })}><Card><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
+  const [cartCount, setCartCount] = useState(0);
+  const [category, setCategory] = useState("All");
+  const loadCartCount = () => api.get<any>("/store/cart").then(cart => setCartCount((cart?.items || []).reduce((sum: number, it: any) => sum + (it.qty || 1), 0))).catch(() => undefined);
+  useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(DEMO_MODE ? demoProducts : [])); loadCartCount(); }, []);
+  useEffect(() => { const unsubscribe = navigation.addListener("focus", loadCartCount); return unsubscribe; }, [navigation]);
+  const add = async (item: any) => { try { await api.post("/store/cart/items", { productId: item._id, qty: 1 }); await loadCartCount(); navigation.navigate("Cart"); } catch (error) { Alert.alert("Could not add to cart", (error as Error).message); } };
+  const categories = ["All", ...Array.from(new Set(items.flatMap(item => (Array.isArray(item.category) ? item.category : [item.category]).filter(Boolean))))];
+  const filtered = category === "All" ? items : items.filter(item => (Array.isArray(item.category) ? item.category : [item.category]).includes(category));
+  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Wellness Store</Title><Muted>Products selected for your health journey</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Open cart" hitSlop={12} onPress={() => navigation.navigate("Cart")} style={{ position: "relative" }}><ShoppingBag color={colors.rose} />{cartCount > 0 ? <View style={s.cartBadge}><Text style={s.cartBadgeText}>{cartCount}</Text></View> : null}</Pressable></View>
+    {categories.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.categoryRow}>{categories.map(cat => <Pressable key={cat} accessibilityRole="button" onPress={() => setCategory(cat)} style={[s.effortPill, category === cat && s.effortPillActive]}><Text style={s.effortText}>{cat}</Text></Pressable>)}</ScrollView> : null}
+    <FlatList contentInsetAdjustmentBehavior="automatic" data={filtered} keyExtractor={x => x._id} contentContainerStyle={s.list} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })}><Card>{item.isBestSeller ? <Badge label="BESTSELLER" tone="rose" /> : null}<Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
 export function TrackScreen({ navigation }: any) {
@@ -259,4 +267,7 @@ const s = StyleSheet.create({
   ,effortPill: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }
   ,effortPillActive: { borderColor: colors.green, backgroundColor: "rgba(45,143,114,.12)" }
   ,effortText: { color: colors.text, fontSize: 11, fontWeight: "800", textTransform: "capitalize" }
+  ,categoryRow: { flexDirection: "row", gap: 8, paddingHorizontal: spacing.lg, paddingBottom: 4 }
+  ,cartBadge: { position: "absolute", top: -6, right: -6, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: colors.rose, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 }
+  ,cartBadgeText: { color: "white", fontSize: 10, fontWeight: "900" }
 });

@@ -61,6 +61,8 @@ export function ProgramLandingScreen({ navigation, route }: NavProps) {
     <Back navigation={navigation} title={copy.title} />
     <GlassCard contentStyle={{ gap: 9 }}><Badge label="PERSONALISED PROGRAM" /><Text selectable style={s.big}>{copy.title}</Text><Muted>{copy.focus}</Muted></GlassCard>
     <Card><Text selectable style={s.cardTitle}>What this journey supports</Text>{copy.trackers.slice(0, 3).map(item => <Checklist key={item} label={item} />)}<Muted>{copy.safety}</Muted></Card>
+    <Card><Text selectable style={s.cardTitle}>Ideal for</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>{copy.idealFor.map(item => <Badge key={item} label={item} tone="plain" />)}</View></Card>
+    <Card><Text selectable style={s.cardTitle}>What to expect</Text>{copy.outcomes.map(item => <Checklist key={item} label={item} />)}</Card>
     <RowButton icon={ClipboardCheck} title="Take assessment" subtitle="Condition-specific intake and personalized report" onPress={() => navigation.push("AssessmentQuiz", { programKey: key })} />
     <RowButton icon={CreditCard} title="Optional product bundles" subtitle="Shipped products and private 1:1 services" onPress={() => navigation.push("Plans", { programKey: key })} />
     <RowButton icon={LayoutDashboard} title="Open dashboard" subtitle="Your personalised condition dashboard" onPress={() => navigation.push("ConditionDashboard", { programKey: key })} />
