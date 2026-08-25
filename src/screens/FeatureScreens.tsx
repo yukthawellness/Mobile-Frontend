@@ -277,14 +277,14 @@ export function AddReminderScreen({ navigation }: any) {
   };
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.wrap}>
     <Title>Add reminder</Title><Muted>Create one small, realistic action. Treatment reminders must match a clinician’s instructions.</Muted>
-    <Muted>REMINDER TYPE</Muted><View style={s.chips}>{(["lifestyle", "nutrition", "treatment", "monitoring"] as const).map(value => <Pressable accessibilityRole="button" key={value} onPress={() => chooseCategory(value)}><Text style={[s.pill, category === value && s.pillActive]}>{value}</Text></Pressable>)}</View>
-    <Muted>HABIT</Muted><View style={s.chips}>{habits[category].map(value => <Pressable accessibilityRole="button" key={value} onPress={() => chooseHabit(value)}><Text style={[s.pill, habitType === value && s.pillActive]}>{value}</Text></Pressable>)}</View>
+    <Muted>REMINDER TYPE</Muted><View style={s.chips}>{(["lifestyle", "nutrition", "treatment", "monitoring"] as const).map(value => <Pressable accessibilityRole="button" key={value} onPress={() => chooseCategory(value)} style={[s.pill, category === value && s.pillActive]}><Text style={[s.pillText, category === value && s.pillTextActive]}>{value}</Text></Pressable>)}</View>
+    <Muted>HABIT</Muted><View style={s.chips}>{habits[category].map(value => <Pressable accessibilityRole="button" key={value} onPress={() => chooseHabit(value)} style={[s.pill, habitType === value && s.pillActive]}><Text style={[s.pillText, habitType === value && s.pillTextActive]}>{value}</Text></Pressable>)}</View>
     <Field value={name} onChangeText={setName} placeholder="Reminder title" />
     <Field value={action} onChangeText={setAction} placeholder="One small action" />
     {(category === "lifestyle" || category === "nutrition") ? <Card><Text selectable style={s.cardTitle}>Flexible effort levels</Text><Muted>Minimum keeps the habit alive; stretch is always optional.</Muted><Field value={minimum} onChangeText={setMinimum} placeholder="Minimum action" /><Field value={target} onChangeText={setTarget} placeholder="Target action" /><Field value={stretch} onChangeText={setStretch} placeholder="Stretch action" /></Card> : null}
-    {category === "treatment" ? <Card><Text selectable style={s.cardTitle}>Clinician-directed treatment</Text><Field value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Dosage amount" /><View style={s.chips}>{["mg", "g", "IU", "ml", "tablet"].map(value => <Pressable accessibilityRole="button" key={value} onPress={() => setUnit(value)}><Text style={[s.pill, unit === value && s.pillActive]}>{value}</Text></Pressable>)}</View><Field value={prescriber} onChangeText={setPrescriber} placeholder="Clinician or prescriber" /><Muted>Do not change a prescribed dose without clinician advice.</Muted></Card> : null}
+    {category === "treatment" ? <Card><Text selectable style={s.cardTitle}>Clinician-directed treatment</Text><Field value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Dosage amount" /><View style={s.chips}>{["mg", "g", "IU", "ml", "tablet"].map(value => <Pressable accessibilityRole="button" key={value} onPress={() => setUnit(value)} style={[s.pill, unit === value && s.pillActive]}><Text style={[s.pillText, unit === value && s.pillTextActive]}>{value}</Text></Pressable>)}</View><Field value={prescriber} onChangeText={setPrescriber} placeholder="Clinician or prescriber" /><Muted>Do not change a prescribed dose without clinician advice.</Muted></Card> : null}
     <Field value={time} onChangeText={setTime} placeholder="Time (HH:mm)" />
-    <Muted>RELATION TO MEAL</Muted><View style={s.chips}>{["before", "with", "after", "none"].map(value => <Pressable accessibilityRole="button" key={value} onPress={() => setRelation(value)}><Text style={[s.pill, relation === value && s.pillActive]}>{value}</Text></Pressable>)}</View>
+    <Muted>RELATION TO MEAL</Muted><View style={s.chips}>{["before", "with", "after", "none"].map(value => <Pressable accessibilityRole="button" key={value} onPress={() => setRelation(value)} style={[s.pill, relation === value && s.pillActive]}><Text style={[s.pillText, relation === value && s.pillTextActive]}>{value}</Text></Pressable>)}</View>
     <Choice label="Enable reminder alerts" selected={alerts} onPress={() => setAlerts(!alerts)} />
     <Button title={busy ? "Saving..." : "Save reminder"} onPress={save} disabled={busy || !name.trim() || !action.trim() || !validTime || !treatmentValid} />
   </ScrollView></SafeAreaView></Screen>;
@@ -323,8 +323,10 @@ const s = StyleSheet.create({
   list: { padding: spacing.lg, gap: 12, paddingBottom: 100 },
   status: { color: colors.green, fontWeight: "700", marginTop: 12 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  pill: { color: colors.muted, paddingHorizontal: 13, paddingVertical: 9, borderRadius: 16, backgroundColor: "rgba(234,246,243,.85)", borderWidth: 1, borderColor: "rgba(100,180,170,.30)" },
-  pillActive: { color: colors.primary, backgroundColor: "rgba(155,35,53,.09)", borderColor: colors.primary },
+  pill: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 16, backgroundColor: "rgba(234,246,243,.85)", borderWidth: 1, borderColor: "rgba(100,180,170,.30)" },
+  pillActive: { backgroundColor: "rgba(155,35,53,.09)", borderColor: colors.primary },
+  pillText: { color: colors.muted, fontWeight: "700" },
+  pillTextActive: { color: colors.primary },
   unread: { borderColor: colors.primary }
   ,iconTitle: { flexDirection: "row", alignItems: "center", gap: 9 }
   ,optionIcon: { fontSize: 22, marginRight: 2 }
