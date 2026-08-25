@@ -102,13 +102,17 @@ export function AssessmentQuizScreen({ navigation, route }: NavProps) {
       const profile = user?.profile || {};
       const onboarding: any = profile.onboarding || {};
       const gender = profile.gender ? `${String(profile.gender).charAt(0).toUpperCase()}${String(profile.gender).slice(1)}` : undefined;
+      const optionsFor = (id: string) => definition.sections.flatMap(section => section.questions).find(question => question.id === id)?.options || [];
+      const matchingProfileValues = (id: string, values?: string[]) => (values || []).filter(value => optionsFor(id).includes(value));
+      const matchedGoals = matchingProfileValues("goals", profile.goals);
+      const matchedConditions = matchingProfileValues("conditions", profile.conditions);
       setAnswers({
         ...(onboarding.age ? { age: String(onboarding.age) } : {}),
         ...(gender ? { gender } : {}),
         ...(profile.heightCm ? { height: String(profile.heightCm) } : {}),
         ...(profile.weightKg ? { weight: String(profile.weightKg) } : {}),
-        ...(profile.goals?.length ? { goals: profile.goals } : {}),
-        ...(profile.conditions?.length ? { conditions: profile.conditions } : {})
+        ...(matchedGoals.length ? { goals: matchedGoals } : {}),
+        ...(matchedConditions.length ? { conditions: matchedConditions } : {})
       });
     }).catch(() => undefined);
   }, [draftKey, user]);
