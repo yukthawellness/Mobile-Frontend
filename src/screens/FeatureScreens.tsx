@@ -311,7 +311,7 @@ const s = StyleSheet.create({
   metric: { color: colors.text, fontSize: 34, fontWeight: "900", marginTop: 8 },
   optionGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   option: { width: "100%", minHeight: 64, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 14 },
-  optionLabel: { flex: 1, color: colors.text, fontSize: 16, lineHeight: 22, fontWeight: "700" },
+  optionLabel: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
   checkbox: { width: 28, height: 28, borderRadius: 8, borderWidth: 1.5, borderColor: colors.faint, alignItems: "center", justifyContent: "center", flexShrink: 0 },
   checkboxActive: { backgroundColor: "#239B99", borderColor: "#239B99" },
   pressedOption: { opacity: .76, transform: [{ scale: .99 }] },

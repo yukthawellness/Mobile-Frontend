@@ -259,7 +259,7 @@ const s = StyleSheet.create({
   quickText: { color: colors.text, fontWeight: "800", textAlign: "center" }
   ,iconTitle: { flexDirection: "row", alignItems: "center", gap: 9, marginBottom: 4 }
   ,guidanceTitle: { color: colors.primary, fontWeight: "800", marginTop: 10, marginBottom: 3 }
-  ,disclaimer: { color: colors.faint, fontSize: 10, lineHeight: 14, marginTop: 12 }
+  ,disclaimer: { color: colors.faint, fontSize: 10, marginTop: 12 }
   ,occurrence: { gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.divider }
   ,occurrenceTime: { color: colors.text, fontSize: 16, fontWeight: "900", fontVariant: ["tabular-nums"] }
   ,occurrenceActions: { flexDirection: "row", flexWrap: "wrap", gap: 18, alignItems: "center" }
