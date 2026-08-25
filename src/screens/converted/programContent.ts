@@ -1,8 +1,11 @@
 import { colors } from "../../theme";
 
+export type ProgramIconKey = "flower2" | "droplet" | "flame" | "shield" | "star" | "leaf";
+
 export type ProgramExperience = {
   title: string;
   tone: string;
+  icon: ProgramIconKey;
   focus: string;
   today: string[];
   trackers: string[];
@@ -17,6 +20,7 @@ export const programCopy: Record<string, ProgramExperience> = {
   pcos: {
     title: "PCOS Health",
     tone: "#A43D65",
+    icon: "flower2",
     focus: "Cycle, hormonal, metabolic and fertility-aware wellness",
     today: ["Log cycle or symptoms", "Choose a protein- and fibre-rich meal", "Complete gentle movement or strength training"],
     trackers: ["Cycle & period log", "Acne, cravings & hair changes", "Mood, sleep & energy", "Weight & waist trend"],
@@ -29,6 +33,7 @@ export const programCopy: Record<string, ProgramExperience> = {
   diabetes: {
     title: "Diabetes Care",
     tone: "#247A87",
+    icon: "droplet",
     focus: "Glucose-aware nutrition, monitoring and complication prevention",
     today: ["Log fasting or post-meal glucose", "Pair carbohydrates with protein or fibre", "Walk gently after a meal if clinically appropriate"],
     trackers: ["Glucose & meal context", "Medication adherence", "Activity & sleep", "Foot-care check"],
@@ -41,6 +46,7 @@ export const programCopy: Record<string, ProgramExperience> = {
   metabolic: {
     title: "Metabolic Reset",
     tone: "#B17424",
+    icon: "flame",
     focus: "Sustainable weight, waist, liver and insulin-resistance support",
     today: ["Meet your protein and fibre target", "Add a post-meal walk", "Protect your sleep window"],
     trackers: ["Weekly weight & waist", "Meal timing & cravings", "Strength, steps & recovery", "Sleep & stress"],
@@ -53,6 +59,7 @@ export const programCopy: Record<string, ProgramExperience> = {
   autoimmune: {
     title: "Autoimmune Support",
     tone: "#5865A8",
+    icon: "shield",
     focus: "Flare-aware symptom, energy and inflammation support",
     today: ["Record pain, fatigue and digestion", "Choose an energy-appropriate activity", "Note possible flare triggers without restricting food unnecessarily"],
     trackers: ["Flare & symptom diary", "Pain, fatigue & digestion", "Medication adherence", "Sleep, stress & activity"],
@@ -65,6 +72,7 @@ export const programCopy: Record<string, ProgramExperience> = {
   beauty: {
     title: "Skin & Hair Wellness",
     tone: "#9B3C73",
+    icon: "star",
     focus: "Skin, hair, nutrition and routine consistency",
     today: ["Complete your morning or evening routine", "Log skin or hair concerns", "Meet hydration and protein goals"],
     trackers: ["Acne & pigmentation", "Hair fall & scalp health", "Routine adherence", "Cycle, sleep & stress context"],
@@ -77,6 +85,7 @@ export const programCopy: Record<string, ProgramExperience> = {
   wellness: {
     title: "Everyday Wellness",
     tone: colors.primary,
+    icon: "leaf",
     focus: "Energy, sleep, nutrition, movement and preventive health",
     today: ["Complete one nutrition goal", "Move in a way that suits your energy", "Protect your sleep and recovery routine"],
     trackers: ["Energy & mood", "Meals & hydration", "Movement", "Sleep & stress"],

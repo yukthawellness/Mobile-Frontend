@@ -5,6 +5,8 @@ import { Check, ChevronLeft } from "lucide-react-native";
 import { api } from "../../api";
 import { Button } from "../../components";
 import { colors, spacing } from "../../theme";
+import { ProgramIconKey } from "./programContent";
+import { programIcons } from "./programIcons";
 
 export type NavProps = { navigation?: any; route?: { params?: Record<string, unknown> } };
 
@@ -54,6 +56,11 @@ export function Back({ navigation, title }: { navigation: any; title: string }) 
   return <View style={styles.backRow}><Pressable accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8} onPress={() => navigation.goBack()} style={styles.iconBtn}><ChevronLeft color={colors.text} size={20} /></Pressable><Text numberOfLines={1} style={styles.navTitle}>{title}</Text><View style={styles.headerSpacer} /></View>;
 }
 
+export function ProgramIcon({ icon, tone, size = 46 }: { icon: ProgramIconKey | React.ComponentType<{ color?: string; size?: number }>; tone: string; size?: number }) {
+  const Icon = typeof icon === "string" ? programIcons[icon] : icon;
+  return <View style={[styles.programIconBadge, { width: size, height: size, borderRadius: size / 2, backgroundColor: `${tone}1F`, borderColor: `${tone}33` }]}><Icon color={tone} size={size * 0.5} /></View>;
+}
+
 export function Checklist({ label }: { label: string }) {
   return <View style={styles.check}><View style={styles.checkDot}><Check color="white" size={12} /></View><Text style={styles.white}>{label}</Text></View>;
 }
@@ -77,4 +84,5 @@ export const styles = StyleSheet.create({
   inputRow: { flexDirection: "row", gap: 10, alignItems: "center" }
   ,visualRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 }
   ,visualIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(100,180,170,0.14)", alignItems: "center", justifyContent: "center" }
+  ,programIconBadge: { alignItems: "center", justifyContent: "center", borderWidth: 1 }
 });

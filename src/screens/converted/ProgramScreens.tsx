@@ -12,7 +12,7 @@ import { localAssessment, localInsight } from "../../healthLogic";
 import { colors } from "../../theme";
 import { uploadReportPhoto, UploadedImage } from "../../uploads";
 import { programCopy } from "./programContent";
-import { Back, Checklist, NavProps, styles as s } from "./screenShared";
+import { Back, Checklist, NavProps, ProgramIcon, styles as s } from "./screenShared";
 
 const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 
@@ -30,7 +30,7 @@ export function ProgramDashboardScreen({ navigation, route }: NavProps) {
   ] : [["Steps", "--", "connect device"], ["Resting HR", "--", "connect device"], ["Sleep", "--", "connect device"], ["Glucose", "--", "when available"]];
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}>
     <Back navigation={navigation} title={data.title} />
-    <GlassCard contentStyle={{ gap: 10 }}><Badge label="YOUR PROGRAM FOCUS" tone="plain" /><Text selectable style={s.big}>{data.focus}</Text><Muted>Your dashboard adapts its priorities, tracking and educational guidance to this program.</Muted></GlassCard>
+    <GlassCard contentStyle={{ gap: 10 }}><ProgramIcon icon={data.icon} tone={data.tone} size={54} /><Badge label="YOUR PROGRAM FOCUS" tone="plain" /><Text selectable style={s.big}>{data.focus}</Text><Muted>Your dashboard adapts its priorities, tracking and educational guidance to this program.</Muted></GlassCard>
     <Card><View style={{ flexDirection: "row", alignItems: "center", gap: 9 }}><Target color={data.tone} size={21} /><Text selectable style={s.cardTitle}>Today’s priorities</Text></View>{data.today.map((action, index) => <Pressable key={action} accessibilityRole="button" onPress={() => navigation.push("Utility", { type: "program-tracker", programKey: key, tracker: action })} style={({ pressed }) => ({ minHeight: 54, flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.divider, opacity: pressed ? .7 : 1 })}><CheckCircle2 color={data.tone} size={20} /><View style={{ flex: 1 }}><Text selectable style={{ color: colors.text, fontWeight: "800" }}>{action}</Text><Muted>Priority {index + 1} of {data.today.length}</Muted></View><ChevronRight color={colors.muted} size={18} /></Pressable>)}</Card>
     <GlassCard contentStyle={{ gap: 10 }}><Bot color={data.tone} size={22} /><Badge label="PROGRAM INSIGHT" tone="purple" /><Text selectable style={s.big}>{insight.score}/100</Text><Muted>{insight.recommendation}</Muted><Muted>Why this appears: based on your selected program and available wellness data. This score is educational, not diagnostic.</Muted></GlassCard>
     <Text selectable style={s.cardTitle}>Connected-health snapshot</Text>
@@ -50,7 +50,7 @@ export function ProgramsNativeScreen({ navigation }: NavProps) {
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id || x.key} contentContainerStyle={s.list}
     ListHeaderComponent={<Header title="Programs" subtitle="Every web program is available as a native journey" />}
     ListEmptyComponent={<EmptyState title="No programs loaded" body="Check backend connectivity or seed programs." />}
-    renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProgramLanding", { programKey: item.key })}><Card><Badge label={(item.badgeType || "program").replaceAll("_", " ")} /><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.tagline || item.description}</Muted></Card></Pressable>}
+    renderItem={({ item }) => { const copy = programCopy[item.key] || programCopy.wellness; return <Pressable onPress={() => navigation.push("ProgramLanding", { programKey: item.key })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}><ProgramIcon icon={copy.icon} tone={copy.tone} /><View style={{ flex: 1 }}><Badge label={(item.badgeType || "program").replaceAll("_", " ")} /><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.tagline || item.description}</Muted></View></View></Card></Pressable>; }}
   /></SafeAreaView></Screen>;
 }
 
@@ -59,7 +59,7 @@ export function ProgramLandingScreen({ navigation, route }: NavProps) {
   const copy = programCopy[key] || programCopy.pcos;
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}>
     <Back navigation={navigation} title={copy.title} />
-    <GlassCard contentStyle={{ gap: 9 }}><Badge label="PERSONALISED PROGRAM" /><Text selectable style={s.big}>{copy.title}</Text><Muted>{copy.focus}</Muted></GlassCard>
+    <GlassCard contentStyle={{ gap: 9 }}><ProgramIcon icon={copy.icon} tone={copy.tone} size={54} /><Badge label="PERSONALISED PROGRAM" /><Text selectable style={s.big}>{copy.title}</Text><Muted>{copy.focus}</Muted></GlassCard>
     <Card><Text selectable style={s.cardTitle}>What this journey supports</Text>{copy.trackers.slice(0, 3).map(item => <Checklist key={item} label={item} />)}<Muted>{copy.safety}</Muted></Card>
     <Card><Text selectable style={s.cardTitle}>Ideal for</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>{copy.idealFor.map(item => <Badge key={item} label={item} tone="plain" />)}</View></Card>
     <Card><Text selectable style={s.cardTitle}>What to expect</Text>{copy.outcomes.map(item => <Checklist key={item} label={item} />)}</Card>

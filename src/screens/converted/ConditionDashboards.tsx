@@ -5,7 +5,7 @@ import { api } from "../../api";
 import { Card, GlassCard, Muted, Screen } from "../../components";
 import { BarRow, RingGauge, StatTile } from "../../components/dataViz";
 import { colors } from "../../theme";
-import { Back, NavProps, styles as s } from "./screenShared";
+import { Back, NavProps, ProgramIcon, styles as s } from "./screenShared";
 
 export type DashboardHeroProps = {
   navigation: any;
@@ -44,8 +44,9 @@ function HeroShell({ icon: Icon, tone, eyebrow, title, healthScore, statusLine, 
 }) {
   return <GlassCard contentStyle={{ gap: 14 }}>
     <View style={styles.row}>
+      <ProgramIcon icon={Icon} tone={tone} size={50} />
       <View style={{ flex: 1 }}>
-        <View style={styles.eyebrowRow}><Icon color={tone} size={16} /><Text selectable style={[styles.eyebrow, { color: tone }]}>{eyebrow}</Text></View>
+        <Text selectable style={[styles.eyebrow, { color: tone }]}>{eyebrow}</Text>
         <Text selectable style={styles.title}>{title}</Text>
         <Muted>{statusLine}</Muted>
       </View>
@@ -330,8 +331,7 @@ export function ConditionDashboardScreen({ navigation, route }: NavProps) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14 },
-  eyebrowRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 4 },
-  eyebrow: { fontSize: 11, fontWeight: "900", letterSpacing: 0.6 },
+  eyebrow: { fontSize: 11, fontWeight: "900", letterSpacing: 0.6, marginBottom: 2 },
   title: { color: colors.text, fontSize: 21, fontWeight: "900", marginBottom: 4 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   tip: { backgroundColor: "rgba(255,255,255,0.55)" },
