@@ -42,10 +42,27 @@ const sleep = ["Less than 5 hours", "5–6 hours", "7–8 hours", "More than 8 h
 const stress = ["Very Low", "Low", "Moderate", "High", "Very High"];
 const frequency = ["Never", "Rarely", "Sometimes", "Often", "Almost Always"];
 
+// Shared scaffolding kept around every condition-specific questionnaire so the
+// app can still prefill profile fields, collect medications, and attach reports.
+const medicationsSection: AssessmentSection = {
+  id: "medications",
+  title: "Medications",
+  questions: [multi("medications", "Are you currently taking medication for any of these?", none(["Diabetes", "Thyroid", "Blood Pressure", "Cholesterol", "PCOS", "Autoimmune Disease", "Weight Loss"]))]
+};
+
+const reportsSection = (tests: string[]): AssessmentSection => ({
+  id: "reports",
+  title: "Blood Reports",
+  questions: [
+    multi("blood_tests", "Tests completed in the last 12 months", none(tests)),
+    report("report_upload")
+  ]
+});
+
 const onboarding: AssessmentDefinition = {
   key: "wellness",
   title: "Yuktha Health Assessment",
-  version: "2026-07-23",
+  version: "2026-08-27",
   outputLabels: ["Overall Wellness Score", "Metabolic Health Score", "Lifestyle Score", "Nutrition Score", "Mental Wellness Score"],
   sections: [
     { id: "about", title: "About You", questions: [
@@ -89,13 +106,8 @@ const onboarding: AssessmentDefinition = {
       single("current_pregnancy", "Current pregnancy?", yesNo),
       multi("menstrual_symptoms", "Menstrual symptoms", none(["Painful periods", "Heavy flow", "Irregular cycles", "Missed periods", "Spotting", "Mood changes"]))
     ].map(question => ({ ...question, showWhen: { id: "gender", includes: ["Female"] } }))},
-    { id: "reports", title: "Blood Reports", questions: [
-      multi("blood_tests", "Completed in the last year", none(["HbA1c", "Fasting Sugar", "Lipid Profile", "Liver Function Test", "Vitamin D", "Vitamin B12", "Thyroid Profile", "Hormonal Profile"])),
-      report("report_upload")
-    ]},
-    { id: "medications", title: "Medications", questions: [
-      multi("medications", "Are you taking medications for:", none(["Diabetes", "Thyroid", "Blood Pressure", "Cholesterol", "PCOS", "Autoimmune Disease", "Weight Loss"]))
-    ]},
+    reportsSection(["HbA1c", "Fasting Sugar", "Lipid Profile", "Liver Function Test", "Vitamin D", "Vitamin B12", "Thyroid Profile", "Hormonal Profile"]),
+    medicationsSection,
     { id: "mental", title: "Mental Wellness", description: "Over the last two weeks: 1 is Very Poor and 5 is Excellent.", questions: [
       scale("mental_stress", "Stress", ["1", "2", "3", "4", "5"]),
       scale("anxiety", "Anxiety", ["1", "2", "3", "4", "5"]),
@@ -113,144 +125,208 @@ const onboarding: AssessmentDefinition = {
   ]
 };
 
+const aboutYou = onboarding.sections[0];
+const goalsSection = onboarding.sections[1];
+const womensHealthSection = onboarding.sections.find(section => section.id === "women")!;
+
+// PCOS Questionnaire — reframed 2026-08-27 (Yuktha App Redesigns).
 const pcos: AssessmentDefinition = {
   key: "pcos",
   title: "PCOS Assessment",
-  version: "2026-07-23",
+  version: "2026-08-27",
   outputLabels: ["PCOS Health Score", "Hormonal Health Score", "Metabolic Health Score", "Lifestyle Score", "Nutrition Score", "Stress & Sleep Score", "Ayurvedic Dosha Profile"],
   sections: [
-    ...onboarding.sections.slice(0, 2),
+    aboutYou,
+    goalsSection,
     { id: "menstrual", title: "Menstrual Health", questions: [
-      single("cycle_regularity", "How regular are your menstrual cycles?", ["Very regular (21–35 days)", "Occasionally irregular", "Frequently irregular", "Rarely have periods"]),
-      single("cycle_length", "Average cycle length", ["Less than 21 days", "21–35 days", "36–60 days", "More than 60 days"]),
-      single("flow", "How heavy is your menstrual flow?", ["Light", "Moderate", "Heavy"]),
-      single("painful_periods", "Do you experience painful periods?", ["Never", "Occasionally", "Frequently", "Always"])
+      single("cycle_regularity", "How regular are your menstrual cycles?", ["Very regular", "Occasionally irregular", "Frequently irregular", "Very irregular or unpredictable", "I rarely get periods"]),
+      single("cycle_length", "What is your usual cycle length?", ["Less than 21 days", "21–35 days", "36–60 days", "More than 60 days", "Not sure"]),
+      single("skipped_periods", "How often do you skip periods?", ["Never", "Occasionally", "Frequently", "For several months at a time"]),
+      single("menstrual_flow", "How would you describe your menstrual flow?", ["Light", "Moderate", "Heavy", "Very heavy", "Varies significantly"])
     ]},
-    { id: "symptoms", title: "Symptoms", questions: [multi("symptoms", "Which symptoms do you currently experience?", none(["Acne", "Hair thinning", "Excess facial/body hair", "Weight gain", "Difficulty losing weight", "Mood swings", "Anxiety", "Depression", "Fatigue", "Bloating", "Sugar cravings", "Skin darkening (neck/armpits)", "Sleep issues", "Headaches"]))]},
-    { id: "metabolic", title: "Metabolic Health", questions: [multi("conditions", "Have you ever been diagnosed with:", none(["Prediabetes", "Type 2 Diabetes", "Insulin Resistance", "High Cholesterol", "Fatty Liver (NAFLD)", "High Blood Pressure"]))]},
-    { id: "lifestyle", title: "Lifestyle", questions: [
-      single("exercise", "Days of exercise per week", ["Never", "1–2 days", "3–4 days", "5+ days"]),
-      single("sleep", "Average sleep per night", sleep),
-      single("stress", "How would you rate your stress?", stress)
+    { id: "androgen", title: "Skin, Hair & Weight", questions: [
+      single("hair_growth", "Do you experience increased facial or body hair growth?", ["No", "Mild", "Moderate", "Significant"]),
+      single("acne_skin", "Do you experience acne or unusually oily skin?", ["Never", "Occasionally", "Frequently", "Persistent or severe"]),
+      single("scalp_hair", "Have you noticed increased hair fall or thinning of scalp hair?", ["No", "Mild", "Moderate", "Significant"]),
+      single("weight_difficulty", "Have you experienced unexplained weight gain or difficulty losing weight?", ["No", "Mild", "Moderate", "Significant"]),
+      single("weight_area", "Where do you tend to gain weight most easily?", ["Abdomen/waist", "Hips & thighs", "Overall", "Not applicable"])
     ]},
-    { id: "nutrition", title: "Nutrition", questions: [
-      single("eating_pattern", "Which best describes your eating habits?", ["Mostly home-cooked meals", "Mix of home and restaurant food", "Mostly restaurant/processed foods"]),
-      single("sugar", "How often do you consume sugary foods?", ["Rarely", "1–2 times/week", "3–5 times/week", "Daily"]),
-      single("water", "Water intake", water)
+    { id: "metabolic_signals", title: "Energy & Cravings", questions: [
+      single("cravings", "How often do you experience cravings, especially for sweets or refined carbohydrates?", ["Rarely", "Occasionally", "Frequently", "Almost daily"]),
+      single("energy_levels", "How would you describe your energy levels during the day?", ["High and stable", "Mostly stable", "Frequent energy dips", "Constantly tired"])
     ]},
-    { id: "history", title: "Medical History", questions: [multi("medications", "Current medications or supplements", none(["Metformin", "Oral contraceptive pills", "Myo-Inositol", "Thyroid medication", "Fertility medications", "Anti-androgen medications"]))]},
-    { id: "reports", title: "Blood Reports", questions: [
-      multi("blood_tests", "Tests completed in the last 6 months", none(["HbA1c", "Fasting Glucose", "Fasting Insulin", "Lipid Profile", "Vitamin D", "Vitamin B12", "Thyroid Profile (TSH, T3, T4)", "Testosterone", "DHEA-S", "LH", "FSH", "AMH"])),
-      report("report_upload")
+    { id: "lifestyle", title: "Sleep, Stress & Activity", questions: [
+      single("sleep_quality", "How well do you usually sleep?", ["Very well", "Fairly well", "Frequently disturbed", "Poorly"]),
+      single("stress_level", "How would you describe your current stress level?", ["Low", "Mild", "Moderate", "High", "Very high"]),
+      single("activity_level", "How physically active are you in a typical week?", ["Very active", "Moderately active", "Lightly active", "Mostly sedentary"])
     ]},
-    { id: "goals", title: "Goals", description: "Select up to 3.", questions: [multi("pcos_goals", "What are your primary goals?", ["Regulate menstrual cycles", "Lose weight", "Improve insulin sensitivity", "Reduce acne", "Reduce facial hair", "Improve fertility", "Improve energy levels", "Reduce cravings", "Better sleep", "Reduce stress", "Improve skin health", "Improve hair growth"], 3)]},
-    { id: "mental", title: "Mental Well-being", description: "Over the past two weeks.", questions: [
-      scale("anxious", "How often have you felt anxious?", frequency),
-      scale("overwhelmed", "How often have you felt overwhelmed?", frequency),
-      scale("motivation", "How motivated are you to make lifestyle changes?", frequency),
-      scale("confidence", "How confident are you that you can follow a personalized plan?", frequency)
+    { id: "history", title: "Diagnosis History", questions: [
+      single("pcos_diagnosis", "Have you ever been diagnosed with PCOS or had tests suggesting hormonal or metabolic imbalance?", ["Yes, diagnosed PCOS", "Suspected PCOS", "Abnormal hormone tests", "Abnormal blood sugar or insulin tests", "No"])
     ]},
-    { id: "wearables", title: "Wearables & Tracking", questions: [multi("wearables", "Health tracking devices", devices)]},
-    { id: "ayurvedic", title: "Ayurvedic Assessment", questions: [multi("ayurvedic_patterns", "Which statements describe you?", ["I tend to gain weight easily.", "I often feel warm or overheated.", "I have dry skin and feel cold easily.", "My digestion is generally strong.", "I often feel bloated or sluggish after meals.", "My energy levels fluctuate throughout the day."])]}
+    reportsSection(["HbA1c", "Fasting Glucose", "Fasting Insulin", "Lipid Profile", "Vitamin D", "Vitamin B12", "Thyroid Profile (TSH, T3, T4)", "Testosterone", "DHEA-S", "LH", "FSH", "AMH"]),
+    medicationsSection
   ]
 };
 
+// Diabetes Questionnaire — reframed 2026-08-27 (Yuktha App Redesigns).
 const diabetes: AssessmentDefinition = {
   key: "diabetes",
   title: "Diabetes Assessment",
-  version: "2026-07-23",
+  version: "2026-08-27",
   outputLabels: ["Diabetes Health Score", "Blood Sugar Control Score", "Metabolic Health Score", "Nutrition Score", "Lifestyle Score"],
   sections: [
+    aboutYou,
     { id: "status", title: "Diabetes Status", questions: [
-      single("diabetes_status", "Have you been diagnosed with diabetes?", ["Type 1 Diabetes", "Type 2 Diabetes", "Prediabetes", "Gestational Diabetes (during pregnancy)", "No", "Not Sure"]),
-      single("diagnosed_when", "When were you diagnosed?", ["Less than 6 months ago", "6–12 months ago", "1–5 years ago", "More than 5 years ago", "Not applicable"]),
-      single("hba1c", "Most recent HbA1c (optional)", ["Less than 5.7%", "5.7–6.4%", "6.5–7%", "Above 7%", "I don't know"], true)
+      single("diabetes_status", "Have you ever been diagnosed with diabetes or prediabetes?", ["No", "Prediabetes", "Type 1 Diabetes", "Type 2 Diabetes", "Gestational Diabetes", "Not sure"]),
+      single("diagnosed_when", "When was your diabetes or prediabetes first identified?", ["Never", "Within the last 6 months", "6 months–2 years", "2–5 years", "More than 5 years"]),
+      single("hba1c", "Do you know your latest HbA1c level?", ["Less than 5.7%", "5.7–6.4%", "6.5–7%", "7–8%", "Above 8%", "Don't know"]),
+      single("glucose_monitoring", "How often do you monitor your blood glucose?", ["Never", "Occasionally", "Once a week", "Daily", "Multiple times a day"])
     ]},
-    { id: "symptoms", title: "Symptoms", questions: [multi("symptoms", "Symptoms experienced recently", none(["Increased thirst", "Frequent urination", "Increased hunger", "Unexplained weight loss", "Fatigue", "Blurred vision", "Slow wound healing", "Frequent infections", "Tingling or numbness in hands or feet", "Dry mouth"]))]},
-    { id: "family", title: "Family History", questions: [single("family_history", "Do close family members have diabetes?", ["No", "Parent", "Sibling", "Grandparent", "Multiple family members", "Not sure"])]},
-    { id: "weight", title: "Weight & Lifestyle", questions: [
-      number("height", "Height", "cm", false, 80, 250), number("weight", "Current weight", "kg", false, 20, 350), number("waist", "Waist circumference", "cm", true, 30, 250),
-      single("activity", "Activity level", ["Sedentary", "Lightly Active", "Moderately Active", "Very Active"]),
-      single("exercise", "Days exercised each week", ["Never", "1–2 days", "3–5 days", "6–7 days"])
+    { id: "symptoms", title: "Symptoms", questions: [
+      single("thirst", "How often do you experience excessive thirst or dry mouth?", ["Never", "Occasionally", "Frequently", "Almost daily"]),
+      single("urination", "How often do you urinate, especially during the night?", ["Normal", "Occasionally increased", "Frequently increased", "Several times every night"]),
+      single("tiredness", "Do you experience unusual tiredness or low energy during the day?", ["Never", "Occasionally", "Frequently", "Almost daily"]),
+      single("weight_change", "Have you experienced unexplained weight changes recently?", ["No", "Weight gain", "Weight loss", "Both at different times"]),
+      single("hunger", "How often do you experience increased hunger or cravings for sweets/carbohydrates?", ["Rarely", "Occasionally", "Frequently", "Almost daily"])
     ]},
-    { id: "eating", title: "Eating Habits", questions: [
-      single("meals", "Meals per day", ["1", "2", "3", "More than 3"]),
-      single("sugar", "Sugary foods or beverages", ["Never", "Rarely", "1–2 times/week", "3–5 times/week", "Daily"]),
-      single("processed", "Processed or fast food", ["Rarely", "Weekly", "Several times a week", "Daily"]),
-      single("produce", "Daily fruit and vegetable servings", ["0–1", "2–3", "4–5", "More than 5"]),
-      single("water", "Daily water intake", water)
+    { id: "lifestyle", title: "Lifestyle & Diet", questions: [
+      single("activity_level", "How physically active are you in a typical week?", ["Very active", "Moderately active", "Lightly active", "Mostly sedentary"]),
+      single("usual_diet", "How would you describe your usual diet?", ["Mostly home-cooked", "Mixed home-cooked & outside food", "Mostly outside/processed food", "High in sweets/refined carbohydrates"]),
+      single("body_weight", "How would you describe your current body weight?", ["Underweight", "Healthy range", "Overweight", "Obese", "Not sure"]),
+      single("sleep_quality", "How well do you usually sleep?", ["Very well", "Fairly well", "Frequently disturbed", "Poorly"]),
+      single("stress_level", "How would you rate your current stress level?", ["Low", "Mild", "Moderate", "High", "Very high"])
     ]},
-    { id: "monitoring", title: "Blood Sugar Monitoring", questions: [
-      single("monitoring_frequency", "How often do you check blood sugar?", ["Daily", "Weekly", "Occasionally", "Never"]),
-      multi("monitoring_devices", "Glucose monitoring devices", ["Glucometer", "Continuous Glucose Monitor (CGM)", "Smartwatch integration", "None"])
+    { id: "family", title: "Family History", questions: [
+      single("family_history", "Does anyone in your immediate family have diabetes?", ["No", "Parent", "Sibling", "Multiple family members", "Not sure"])
     ]},
-    { id: "reports", title: "Blood Reports", questions: [
-      multi("blood_tests", "Tests completed in the last 12 months", none(["HbA1c", "Fasting Blood Glucose", "Postprandial Blood Glucose (PPBS)", "Fasting Insulin", "Lipid Profile", "Kidney Function Tests", "Liver Function Tests", "Urine Microalbumin", "Vitamin D", "Vitamin B12"])),
-      report("report_upload")
-    ]},
-    { id: "medications", title: "Medications", questions: [multi("medications", "Current diabetes medications", ["Metformin", "Insulin", "GLP-1 medications", "SGLT2 inhibitors", "Sulfonylureas", "DPP-4 inhibitors", "Other diabetes medications", "No medications"])]},
-    { id: "complications", title: "Diabetes Complications", questions: [multi("complications", "Have you been diagnosed with:", none(["High Blood Pressure", "High Cholesterol", "Fatty Liver (NAFLD)", "Kidney Disease", "Eye Problems (Diabetic Retinopathy)", "Nerve Damage (Neuropathy)", "Heart Disease", "Foot Ulcers"]))]},
-    { id: "recovery", title: "Sleep & Stress", questions: [single("sleep", "Average sleep duration", sleep), single("stress", "How would you rate your stress?", stress)]},
-    { id: "goals", title: "Goals", description: "Select up to 3.", questions: [multi("goals", "What would you like to achieve?", ["Lower HbA1c", "Improve blood sugar control", "Lose weight", "Reduce medication dependence (under medical supervision)", "Increase energy", "Improve heart health", "Build healthy eating habits", "Increase physical activity", "Improve sleep", "Prevent diabetes complications"], 3)]},
-    { id: "wearables", title: "Wearables & Tracking", questions: [multi("wearables", "Devices in use", devices)]}
+    reportsSection(["HbA1c", "Fasting Blood Glucose", "Postprandial Blood Glucose (PPBS)", "Fasting Insulin", "Lipid Profile", "Kidney Function Tests", "Liver Function Tests", "Urine Microalbumin", "Vitamin D", "Vitamin B12"]),
+    medicationsSection
   ]
 };
 
+// Metabolic Reset Questionnaire — reframed 2026-08-27 (Yuktha App Redesigns).
 const metabolic: AssessmentDefinition = {
   key: "metabolic_reset",
   title: "Metabolic Reset Assessment",
-  version: "2026-07-23",
+  version: "2026-08-27",
   outputLabels: ["Overall Metabolic Health Score", "Nutrition Score", "Activity Score", "Sleep & Recovery Score", "Stress Score", "Weight Management Score"],
   sections: [
-    ...onboarding.sections.slice(0, 1),
-    { id: "goals", title: "Your Goals", description: "Select up to 3.", questions: [multi("goals", "What do you want to achieve?", ["Lose weight", "Reduce belly fat", "Increase energy", "Improve metabolism", "Improve blood sugar control", "Reduce cravings", "Improve gut health", "Better sleep", "Reduce stress", "Build muscle", "Improve fitness", "Improve overall wellness"], 3)]},
-    { id: "conditions", title: "Current Health Conditions", questions: [multi("conditions", "Diagnosed conditions", none(["Prediabetes", "Type 2 Diabetes", "PCOS", "Fatty Liver (NAFLD)", "High Blood Pressure", "High Cholesterol", "Thyroid Disorder", "Obesity", "Sleep Apnea"]))]},
-    { id: "symptoms", title: "Symptoms", questions: [multi("symptoms", "Symptoms experienced regularly", none(["Weight gain", "Difficulty losing weight", "Belly fat", "Constant fatigue", "Brain fog", "Sugar cravings", "Frequent hunger", "Low energy after meals", "Poor sleep", "Bloating", "Constipation", "Mood swings", "Joint pain"]))]},
-    { id: "weight", title: "Weight History", questions: [
-      single("weight_change", "Weight change in the past year", ["Lost more than 5 kg", "Lost 2–5 kg", "Stable", "Gained 2–5 kg", "Gained more than 5 kg"]),
-      single("weight_distribution", "Where do you mainly store excess weight?", ["Around the abdomen", "Hips and thighs", "Evenly distributed", "Not sure"])
+    aboutYou,
+    { id: "goal", title: "Your Goal", questions: [
+      single("primary_goal", "What is your primary goal for joining the Metabolic Reset Program?", ["Weight management", "Improve blood sugar", "Improve energy", "Reduce cravings", "Improve digestion", "Improve overall metabolic health"]),
+      single("weight_trend", "How would you describe your current weight trend?", ["Stable", "Gradually increasing", "Rapidly increasing", "Gradually decreasing", "Fluctuating frequently"]),
+      single("weight_area", "Where do you tend to gain weight most easily?", ["Abdomen/waist", "Hips & thighs", "Overall body", "No significant weight gain"])
     ]},
-    { id: "eating", title: "Eating Habits", questions: [
-      single("meals", "Meals per day", ["1", "2", "3", "More than 3"]),
-      single("snacking", "Do you snack between meals?", ["Never", "Occasionally", "Frequently"]),
-      single("late_eating", "Late-night eating", ["Never", "1–2 times/week", "3–5 times/week", "Almost daily"]),
-      single("sugar", "Sugary foods", ["Never", "Occasionally", "Weekly", "Daily"]),
-      single("sweet_drinks", "Sweetened beverages", ["Never", "Occasionally", "Weekly", "Daily"]),
-      single("processed", "Processed foods", ["Never", "Occasionally", "Weekly", "Daily"]),
-      single("takeaway", "Restaurant/Takeaway meals", ["Never", "Occasionally", "Weekly", "Daily"]),
-      single("water", "Daily water intake", water)
+    { id: "patterns", title: "Metabolic Patterns", questions: [
+      single("cravings", "How often do you experience strong cravings for sweets or refined carbohydrates?", ["Rarely", "Occasionally", "Frequently", "Almost daily"]),
+      single("post_meal", "How do you usually feel 1–3 hours after eating a meal?", ["Energetic", "Comfortable and satisfied", "Sleepy", "Hungry again quickly", "Bloated or uncomfortable"]),
+      single("energy_levels", "How would you describe your energy levels throughout the day?", ["Stable throughout the day", "Mild afternoon dip", "Frequent energy crashes", "Constantly low energy"]),
+      single("hunger_between", "How often do you feel hungry between meals?", ["Rarely", "Occasionally", "Frequently", "Almost every day"])
     ]},
-    { id: "activity", title: "Physical Activity", questions: [
-      single("activity", "Activity level", ["Sedentary", "Lightly Active", "Moderately Active", "Very Active"]),
-      single("exercise", "Exercise frequency", ["Never", "1–2 days/week", "3–5 days/week", "6–7 days/week"]),
-      single("steps", "Average daily steps", ["Less than 3,000", "3,000–5,000", "5,000–8,000", "More than 8,000", "Don't know"])
+    { id: "eating", title: "Eating & Lifestyle", questions: [
+      single("eating_pattern", "How would you describe your usual eating pattern?", ["Regular meals", "Irregular meal timings", "Frequently skip meals", "Frequent snacking", "Late-night eating"]),
+      single("processed_food", "How often do you consume sugary drinks, sweets, refined grains, or highly processed foods?", ["Rarely", "1–2 times a week", "3–5 times a week", "Daily", "Multiple times a day"]),
+      single("activity_level", "How physically active are you in a typical week?", ["Very active", "Moderately active", "Lightly active", "Mostly sedentary"]),
+      single("sleep_quality", "How well do you usually sleep?", ["Very well", "Fairly well", "Frequently disturbed", "Poorly"]),
+      single("stress_level", "How would you rate your current stress level?", ["Low", "Mild", "Moderate", "High", "Very high"]),
+      single("digestive", "Do you frequently experience digestive symptoms?", ["No", "Bloating", "Constipation", "Acidity or reflux", "Gas", "Multiple symptoms"])
     ]},
-    { id: "sleep", title: "Sleep & Recovery", questions: [
-      single("sleep_duration", "Average sleep duration", sleep),
-      single("sleep_quality", "Sleep quality", ["Very Poor", "Poor", "Fair", "Good", "Excellent"]),
-      single("refreshed", "Do you wake feeling refreshed?", ["Always", "Often", "Sometimes", "Rarely", "Never"])
+    { id: "history", title: "Health History", questions: [
+      single("told_conditions", "Have you ever been told that you have any of the following?", ["None", "Prediabetes", "Diabetes", "High cholesterol or triglycerides", "High blood pressure", "Fatty liver", "PCOS", "Don't know"]),
+      single("metabolic_health", "How would you describe your overall metabolic health?", ["I feel healthy", "I have some concerns", "I have multiple health concerns", "I have diagnosed metabolic conditions", "I'm not sure"])
     ]},
-    { id: "mental", title: "Stress & Mental Wellness", questions: [
-      single("stress", "Stress level", stress),
-      scale("overwhelmed", "How often do you feel overwhelmed?", frequency)
+    reportsSection(["HbA1c", "Fasting Blood Glucose", "Fasting Insulin", "Lipid Profile", "Liver Function Test", "Thyroid Profile", "Vitamin D", "Vitamin B12", "hs-CRP (Inflammation Marker)"]),
+    medicationsSection
+  ]
+};
+
+// Wellness Assessment Questionnaire — reframed 2026-08-27 (Yuktha App Redesigns).
+const wellness: AssessmentDefinition = {
+  key: "wellness",
+  title: "Wellness Assessment",
+  version: "2026-08-27",
+  outputLabels: ["Wellness Score", "Energy Score", "Sleep Quality Score", "Stress Management Score", "Physical Activity Score", "Recovery Score"],
+  sections: [
+    aboutYou,
+    { id: "goals", title: "Your Goals", questions: [
+      single("wellness_goal", "What is your main wellness goal right now?", ["Improve overall health", "Increase energy", "Manage stress", "Improve sleep", "Improve fitness", "Improve digestion", "Healthy weight management"]),
+      single("overall_health", "How would you rate your overall health currently?", ["Excellent", "Good", "Fair", "Poor"])
     ]},
-    { id: "reports", title: "Blood Reports", questions: [
-      multi("blood_tests", "Tests completed in the last 12 months", none(["HbA1c", "Fasting Blood Glucose", "Fasting Insulin", "Lipid Profile", "Liver Function Test", "Thyroid Profile", "Vitamin D", "Vitamin B12", "hs-CRP (Inflammation Marker)"])),
-      report("report_upload")
+    { id: "energy_sleep", title: "Energy & Sleep", questions: [
+      single("energy_levels", "How would you describe your energy levels throughout the day?", ["High and consistent", "Mostly good", "Frequent energy dips", "Low most of the day"]),
+      single("sleep_quality", "How well do you usually sleep?", ["Very well", "Fairly well", "Frequently disturbed", "Poorly"]),
+      single("sleep_hours", "How many hours do you usually sleep?", ["Less than 5 hours", "5–6 hours", "6–7 hours", "7–9 hours", "More than 9 hours"])
     ]},
-    { id: "medications", title: "Medications", questions: [multi("medications", "Currently taking medication for:", none(["Diabetes", "Blood Pressure", "Cholesterol", "Thyroid", "Weight Management"]))]},
-    { id: "wearables", title: "Wearables & Tracking", questions: [multi("wearables", "Devices in use", devices)]},
-    { id: "readiness", title: "Readiness for Change", questions: [
-      single("motivation", "How motivated are you to improve your health?", ["Just Exploring", "Somewhat Motivated", "Highly Motivated", "Ready to Start Today"]),
-      single("challenge", "What is your biggest challenge?", ["Lack of time", "Staying consistent", "Food cravings", "Emotional eating", "Lack of motivation", "Limited knowledge", "Other"])
-    ]}
+    { id: "mind", title: "Stress & Mind", questions: [
+      single("stress_level", "How would you rate your current stress level?", ["Very low", "Low", "Moderate", "High", "Very high"]),
+      single("overwhelmed", "How often do you feel mentally exhausted or overwhelmed?", ["Rarely", "Occasionally", "Frequently", "Almost daily"]),
+      single("emotional_wellbeing", "How satisfied are you with your current emotional well-being?", ["Very satisfied", "Satisfied", "Neutral", "Dissatisfied", "Very dissatisfied"])
+    ]},
+    { id: "nutrition", title: "Nutrition & Activity", questions: [
+      single("eating_habits", "How would you describe your usual eating habits?", ["Mostly balanced", "Generally healthy but inconsistent", "Frequently eat outside or processed foods", "Irregular eating pattern"]),
+      single("nutrient_foods", "How often do you consume fruits, vegetables, whole grains, nuts, or other nutrient-rich foods?", ["Daily", "4–6 days a week", "1–3 days a week", "Rarely"]),
+      single("water_intake", "How much water do you typically drink each day?", ["Less than 1 L", "1–1.5 L", "1.5–2 L", "More than 2 L", "Not sure"]),
+      single("activity_level", "How physically active are you during a typical week?", ["Very active", "Moderately active", "Lightly active", "Mostly sedentary"])
+    ]},
+    { id: "physical", title: "Physical Symptoms", questions: [
+      single("digestive_discomfort", "How often do you experience digestive discomfort?", ["Never", "Occasionally", "Frequently", "Almost daily"]),
+      single("aches", "How often do you experience headaches, body aches, or general physical discomfort?", ["Rarely", "Occasionally", "Frequently", "Almost daily"]),
+      single("habit_consistency", "How consistent are you with healthy habits?", ["Very consistent", "Usually consistent", "Sometimes consistent", "Struggle to maintain them"])
+    ]},
+    womensHealthSection,
+    reportsSection(["HbA1c", "Fasting Sugar", "Lipid Profile", "Liver Function Test", "Vitamin D", "Vitamin B12", "Thyroid Profile", "Complete Blood Count"]),
+    medicationsSection
+  ]
+};
+
+// Autoimmune Questionnaire — 2026-08-27. The redesign PDF has no reframed autoimmune
+// form, so these questions are authored in the same style as the other conditions and
+// keep the shared About You / Goals / Blood Reports / Medications scaffolding.
+const autoimmune: AssessmentDefinition = {
+  key: "autoimmune",
+  title: "Autoimmune Assessment",
+  version: "2026-08-27",
+  outputLabels: ["Autoimmune Wellness Score", "Inflammation Score", "Symptom Burden Score", "Gut Health Score", "Sleep & Recovery Score", "Stress Score"],
+  sections: [
+    aboutYou,
+    goalsSection,
+    { id: "diagnosis", title: "Diagnosis & History", questions: [
+      single("autoimmune_status", "Have you been diagnosed with an autoimmune condition?", ["Yes, confirmed diagnosis", "Suspected / under investigation", "Abnormal antibody or inflammation tests", "No, but strong family history", "No"]),
+      single("condition_type", "Which best describes your condition?", ["Thyroid (Hashimoto's / Graves')", "Rheumatoid arthritis", "Lupus (SLE)", "Psoriasis / psoriatic arthritis", "Inflammatory bowel disease (Crohn's / colitis)", "Celiac disease", "Multiple sclerosis", "Other / not sure", "Not applicable"]),
+      single("diagnosed_when", "When were you first diagnosed or first noticed symptoms?", ["Within the last 6 months", "6 months–2 years", "2–5 years", "More than 5 years", "Not applicable"]),
+      single("disease_activity", "How would you describe your condition right now?", ["In remission / well controlled", "Mostly stable with occasional flares", "Frequent flares", "Currently in a flare", "Not sure"])
+    ]},
+    { id: "inflammation", title: "Inflammation & Flare Patterns", questions: [
+      single("flare_frequency", "How often do you experience flare-ups?", ["Rarely or never", "A few times a year", "Monthly", "Weekly", "Almost constantly"]),
+      single("flare_triggers", "What most often seems to trigger your flares?", ["Stress", "Poor sleep", "Certain foods", "Infections / illness", "Physical overexertion", "Hormonal changes", "No clear pattern"]),
+      single("morning_stiffness", "Do you experience joint pain or morning stiffness?", ["No", "Mild, resolves quickly", "Moderate, lasts under an hour", "Significant, lasts more than an hour"]),
+      single("inflammation_markers", "Do you know your latest inflammation markers (CRP / ESR)?", ["Normal", "Mildly elevated", "Significantly elevated", "Don't know"])
+    ]},
+    { id: "symptoms", title: "Symptoms", questions: [
+      single("fatigue", "How would you describe your energy and fatigue levels?", ["Good energy most days", "Mild fatigue", "Frequent fatigue that limits activities", "Severe, debilitating fatigue"]),
+      single("brain_fog", "How often do you experience brain fog or difficulty concentrating?", ["Rarely", "Occasionally", "Frequently", "Almost daily"]),
+      single("skin_symptoms", "Do you experience skin symptoms (rashes, hives, psoriasis patches)?", ["No", "Occasionally", "Frequently", "Persistent"])
+    ]},
+    { id: "gut", title: "Triggers & Gut Health", questions: [
+      single("digestive_symptoms", "How often do you experience digestive symptoms (bloating, pain, irregular stools)?", ["Rarely", "Occasionally", "Frequently", "Almost daily"]),
+      single("food_reactions", "Do you notice reactions to specific foods (gluten, dairy, nightshades, etc.)?", ["No known reactions", "Suspected reactions", "Confirmed intolerances", "Not sure"]),
+      single("diet_pattern", "How would you describe your current diet?", ["Mostly whole, home-cooked foods", "Mixed home-cooked and processed", "Mostly processed or outside food", "Already following an anti-inflammatory / elimination diet"])
+    ]},
+    { id: "recovery", title: "Sleep, Stress & Energy", questions: [
+      single("sleep_quality", "How well do you usually sleep?", ["Very well", "Fairly well", "Frequently disturbed", "Poorly"]),
+      single("stress_level", "How would you rate your current stress level?", ["Low", "Mild", "Moderate", "High", "Very high"]),
+      single("activity_level", "How physically active are you in a typical week?", ["Very active", "Moderately active", "Lightly active", "Mostly sedentary — activity worsens symptoms"])
+    ]},
+    reportsSection(["hs-CRP", "ESR", "ANA", "Complete Blood Count", "Ferritin", "Vitamin D", "Vitamin B12", "Thyroid Profile (TSH, T3, T4)", "Thyroid Antibodies (TPO)", "Liver Function Test"]),
+    medicationsSection
   ]
 };
 
 export const assessmentDefinitions: Record<string, AssessmentDefinition> = {
-  wellness: onboarding,
+  wellness,
+  onboarding,
   beauty: onboarding,
-  autoimmune: onboarding,
+  autoimmune,
   pcos,
   diabetes,
   metabolic: metabolic,

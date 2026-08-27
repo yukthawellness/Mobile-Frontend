@@ -3,10 +3,10 @@ import test from "node:test";
 import { assessmentDefinitions, serializeAssessment, validateSection, visibleQuestions } from "./assessmentQuestionnaires";
 
 test("all requested assessment definitions contain versioned sections", () => {
-  for (const key of ["wellness", "pcos", "diabetes", "metabolic_reset"]) {
+  for (const key of ["wellness", "pcos", "diabetes", "metabolic_reset", "autoimmune"]) {
     const definition = assessmentDefinitions[key];
     assert.ok(definition.version);
-    assert.ok(definition.sections.length >= 10);
+    assert.ok(definition.sections.length >= 7);
     assert.ok(definition.outputLabels.length >= 5);
   }
 });
