@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Alert, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
-import { Heart, Moon, Pause, Play, RotateCcw, ShieldCheck, Star } from "lucide-react-native";
+import { Heart, Moon, Pause, Play, RotateCcw, ShieldCheck, Star, Wind } from "lucide-react-native";
 import { api } from "../../api";
 import { Badge, Button, Card, Field, Muted, Screen } from "../../components";
 import { colors } from "../../theme";
@@ -28,7 +28,7 @@ export function NowPlayingScreen({ navigation, route }: NavProps) {
 
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={[s.content, { alignItems: "center" }]}>
     <Back navigation={navigation} title="Now Playing" />
-    <View style={{ width: 180, height: 180, borderRadius: 24, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", marginVertical: 12 }}><Text style={{ fontSize: 64 }}>🌅</Text></View>
+    <View style={{ width: 180, height: 180, borderRadius: 24, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center", marginVertical: 12 }}><Wind color={colors.primary} size={64} /></View>
     <Text style={[s.big, { textAlign: "center" }]}>{title}</Text>
     <Muted>{subtitle}</Muted>
     <Pressable onPress={() => setLiked(value => !value)} style={{ padding: 10 }}><Heart color={liked ? colors.primary : colors.faint} fill={liked ? colors.primary : "transparent"} size={26} /></Pressable>

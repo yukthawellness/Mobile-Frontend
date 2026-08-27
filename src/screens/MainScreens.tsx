@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, FlatList, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Image, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Activity, AlertCircle, Camera, CheckCircle2, ChevronRight, Circle, ClipboardList, FileText, Heart, Moon, RefreshCw, Search, ShoppingBag, Sparkles, Stethoscope, Watch, Zap } from "lucide-react-native";
 import { api } from "../api";
 import { useAuth } from "../auth";
@@ -126,7 +126,7 @@ export function StoreScreen({ navigation }: any) {
   const filtered = category === "All" ? items : items.filter(item => (Array.isArray(item.category) ? item.category : [item.category]).includes(category));
   return <Screen><SafeAreaView style={{ flex: 1 }}><View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Wellness Store</Title><Muted>Products selected for your health journey</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Open cart" hitSlop={12} onPress={() => navigation.navigate("Cart")} style={{ position: "relative" }}><ShoppingBag color={colors.rose} />{cartCount > 0 ? <View style={s.cartBadge}><Text style={s.cartBadgeText}>{cartCount}</Text></View> : null}</Pressable></View>
     {categories.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.categoryRow}>{categories.map(cat => <Pressable key={cat} accessibilityRole="button" onPress={() => setCategory(cat)} style={[s.effortPill, category === cat && s.effortPillActive]}><Text style={s.effortText}>{cat}</Text></Pressable>)}</ScrollView> : null}
-    <FlatList contentInsetAdjustmentBehavior="automatic" data={filtered} keyExtractor={x => x._id} contentContainerStyle={s.list} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={s.productImage}><ShoppingBag color={colors.rose} size={26} />{item.isBestSeller ? <View style={s.bestsellerTag}><Badge label="BESTSELLER" tone="rose" /></View> : null}</View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
+    <FlatList contentInsetAdjustmentBehavior="automatic" data={filtered} keyExtractor={x => x._id} contentContainerStyle={s.list} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={s.productImage}>{item.images?.[0] ? <Image source={{ uri: item.images[0] }} style={s.productImageImg} /> : <ShoppingBag color={colors.rose} size={26} />}{item.isBestSeller ? <View style={s.bestsellerTag}><Badge label="BESTSELLER" tone="rose" /></View> : null}</View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
 export function TrackScreen({ navigation }: any) {
@@ -214,11 +214,6 @@ export function TrackScreen({ navigation }: any) {
   </SafeAreaView></Screen>;
 }
 
-export function ProfileScreen() {
-  const { user, logout } = useAuth();
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Title>{user?.profile?.name || "Yuktha Member"}</Title><Muted>{user?.email}</Muted><Card><Text style={s.cardTitle}>Health profile</Text><Muted>Personal details, goals, conditions and emergency contact</Muted></Card><Card><Text style={s.cardTitle}>Privacy & data</Text><Muted>Consent settings, export and account controls</Muted></Card><Button title="Log Out" onPress={logout} /></ScrollView></SafeAreaView></Screen>;
-}
-
 function Quick({ label, onPress, icon: Icon }: { label: string; onPress: () => void; icon: React.ComponentType<{ color?: string; size?: number }> }) {
   return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [s.quick, pressed && { opacity: .72 }]}><Icon color={colors.primary} size={21} /><Text style={s.quickText}>{label}</Text></Pressable>;
 }
@@ -270,6 +265,7 @@ const s = StyleSheet.create({
   ,categoryRow: { flexDirection: "row", gap: 8, paddingHorizontal: spacing.lg, paddingBottom: 4 }
   ,cartBadge: { position: "absolute", top: -6, right: -6, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: colors.rose, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 }
   ,cartBadgeText: { color: "white", fontSize: 10, fontWeight: "900" }
-  ,productImage: { height: 84, borderRadius: 16, backgroundColor: "rgba(240,90,79,0.10)", alignItems: "center", justifyContent: "center", marginBottom: 10 }
+  ,productImage: { height: 84, borderRadius: 16, backgroundColor: "rgba(240,90,79,0.10)", alignItems: "center", justifyContent: "center", marginBottom: 10, overflow: "hidden" }
+  ,productImageImg: { width: "100%", height: "100%" }
   ,bestsellerTag: { position: "absolute", top: 8, left: 8 }
 });

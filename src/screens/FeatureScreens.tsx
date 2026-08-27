@@ -5,7 +5,7 @@ import { api } from "../api";
 import { useAuth } from "../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, Screen, Title } from "../components";
 import { RingGauge } from "../components/dataViz";
-import { demoNotifications, demoPrograms } from "../demoData";
+import { demoNotifications } from "../demoData";
 import { colors, spacing } from "../theme";
 import { openPublicPolicy, PUBLIC_POLICIES } from "../legal";
 
@@ -212,12 +212,6 @@ function bmi(height: string, weight: string) {
   const h = Number(height) / 100, w = Number(weight);
   if (!h || !w) return "--";
   return (w / (h * h)).toFixed(1);
-}
-
-export function ProgramsScreen() {
-  const [items, setItems] = useState<any[]>([]);
-  useEffect(() => { api.get<any[]>("/programs").then(setItems).catch(() => setItems(DEMO_MODE ? demoPrograms : [])); }, []);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Health Programs" subtitle="Structured journeys tailored to your goals" />} ListEmptyComponent={<Card><HeartPulse color={colors.rose} /><Text style={s.cardTitle}>No programs loaded</Text><Muted>Run npm run seed in the backend directory.</Muted></Card>} renderItem={({ item }) => <Card><View style={s.iconTitle}><HeartPulse color={colors.primary} size={20} /><Muted>{item.badgeType?.replaceAll("_", " ").toUpperCase()}</Muted></View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.tagline || item.description}</Muted><Text style={s.status}>{item.status === "waitlist" ? "Join waitlist" : "Available"}</Text></Card>} /></SafeAreaView></Screen>;
 }
 
 export function AddReminderScreen({ navigation }: any) {

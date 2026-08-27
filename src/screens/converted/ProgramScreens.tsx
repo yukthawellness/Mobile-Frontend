@@ -49,7 +49,7 @@ export function ProgramsNativeScreen({ navigation }: NavProps) {
   useEffect(() => { api.get<any[]>("/programs").then(setItems).catch(() => setItems(DEMO_MODE ? demoPrograms : [])); }, []);
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id || x.key} contentContainerStyle={s.list}
     ListHeaderComponent={<Header title="Programs" subtitle="Every web program is available as a native journey" />}
-    ListEmptyComponent={<EmptyState title="No programs loaded" body="Check backend connectivity or seed programs." />}
+    ListEmptyComponent={<EmptyState icon={Activity} title="No programs loaded" body="Check backend connectivity or seed programs." />}
     renderItem={({ item }) => { const copy = programCopy[item.key] || programCopy.wellness; return <Pressable onPress={() => navigation.push("ProgramLanding", { programKey: item.key })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}><ProgramIcon icon={copy.icon} tone={copy.tone} /><View style={{ flex: 1 }}><Badge label={(item.badgeType || "program").replaceAll("_", " ")} /><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.tagline || item.description}</Muted></View></View></Card></Pressable>; }}
   /></SafeAreaView></Screen>;
 }
@@ -279,7 +279,7 @@ export function PlansScreen({ navigation, route }: NavProps) {
   useEffect(() => { api.get<any[]>(`/programs/${key}/plans`).then(items => setPlans(items.length ? items : (DEMO_MODE ? demoPlans : []))).catch(() => setPlans(DEMO_MODE ? demoPlans : [])); }, [key]);
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={plans} keyExtractor={x => x._id || x.label} contentContainerStyle={s.list}
     ListHeaderComponent={<><Back navigation={navigation} title="Physical Product Bundles" /><Card><ShieldCheck color={colors.green} size={20} /><Text style={s.cardTitle}>What this payment covers</Text><Muted>Razorpay is used only for physical products delivered to your address and the listed private 1:1 services. Core app and AI features are included with your account and do not require this purchase.</Muted></Card></>}
-    ListEmptyComponent={<EmptyState title="Bundles unavailable" body="Check backend connectivity or seed physical product bundles." />}
+    ListEmptyComponent={<EmptyState icon={CreditCard} title="Bundles unavailable" body="Check backend connectivity or seed physical product bundles." />}
     renderItem={({ item }) => <Card><Badge label={item.isMostPopular ? "MOST POPULAR BUNDLE" : item.isBestValue ? "BEST VALUE BUNDLE" : "PHYSICAL BUNDLE"} tone={item.isMostPopular ? "rose" : "green"} /><Text style={s.big}>Rs {item.priceInInr}</Text><Text style={s.cardTitle}>{item.label}</Text><Muted>{item.shipmentCount || item.durationMonths} scheduled product shipment(s) to your delivery address.</Muted>{item.includedProducts?.map((product: any) => <Checklist key={product.sku} label={`${product.name || product.sku} - qty ${product.qtyPerShipment || 1} per shipment`} />)}{item.features?.filter((f: any) => f.benefitType === "one_to_one_service").map((f: any) => <Checklist key={f.key || f.label} label={`${f.label}: ${f.tierValue}`} />)}<Muted>Digital access included in this payment: No. App features remain available independently.</Muted><Button title="Buy Physical Bundle" onPress={() => navigation.push("Utility", { type: "checkout", plan: item, programKey: key })} /></Card>}
   /></SafeAreaView></Screen>;
 }
