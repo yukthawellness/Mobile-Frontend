@@ -1,34 +1,103 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { Activity, AlertCircle, Bell, CalendarDays, Check, CreditCard, FileText, HelpCircle, History, Package, Play, Send, Settings, Share2, ShieldCheck, TrendingUp, UserCog, UserRound, Watch } from "lucide-react-native";
+import { Activity, AlertCircle, Bell, Bluetooth, CalendarDays, Check, CreditCard, FileText, HelpCircle, History, Package, Play, Radio, Send, Settings, Share2, ShieldCheck, ShoppingBag, TrendingUp, UserCog, UserRound, Utensils, Watch } from "lucide-react-native";
 import { WebViewMessageEvent } from "react-native-webview";
 import { api } from "../../api";
 import { useAuth } from "../../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, RowButton, Screen } from "../../components";
+import { Chip } from "../../components/dataViz";
 import { demoExperts, demoProducts, demoTests } from "../../demoData";
 import { localChat, localFoodAnalysis } from "../../healthLogic";
 import { connectNativeHealthSource, joinAgoraRoom, registerPushNotifications } from "../../integrations";
 import { openPublicPolicy, PUBLIC_POLICIES } from "../../legal";
-import { colors } from "../../theme";
+import { colors, radius } from "../../theme";
 import { uploadMealPhoto, UploadedImage } from "../../uploads";
 import { Back, NavProps, RazorpayCheckoutModal, readRazorpayMessage, styles as s, useRazorpayOrder } from "./screenShared";
 import { programTrackers } from "./programTrackers";
 
 const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 
+const TEST_GUIDANCE: { condition: string; panel: string; why: string }[] = [
+  { condition: "Diabetes / prediabetes", panel: "Diabetes Panel", why: "HbA1c, fasting & post-meal glucose, insulin and kidney markers." },
+  { condition: "PCOS / irregular cycles", panel: "PCOS Hormonal Profile", why: "Testosterone, DHEA-S, LH/FSH, AMH, thyroid and fasting insulin." },
+  { condition: "Weight & metabolism", panel: "Metabolic Reset Panel", why: "Insulin resistance, lipids, liver enzymes and inflammation." },
+  { condition: "Autoimmune / inflammation", panel: "Autoimmune Wellness Panel", why: "hs-CRP, ESR, ANA, CBC, ferritin and thyroid antibodies." },
+  { condition: "General wellness", panel: "Wellness Health Check", why: "A baseline of metabolic, nutrient, thyroid and blood markers." }
+];
+const BIOMARKER_CATEGORIES = ["Metabolic", "Hormonal", "Inflammation", "Nutrients", "Lipids", "Organ function", "Blood count"];
+
 export function TestsScreen({ navigation }: NavProps) {
   const [items, setItems] = useState<any[]>([]);
-  useEffect(() => { api.get<any[]>("/diagnostics/tests").then(setItems).catch(() => setItems(DEMO_MODE ? demoTests : [])); }, []);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Health Tests" subtitle="NABL lab catalog" />} renderItem={({ item }) => <Pressable onPress={() => navigation.push("HealthTestDetail", { item })}><Card><View style={s.visualRow}><View style={s.visualIcon}><FileText color={colors.primary} size={21} /></View><Badge label={(item.category || "test").toUpperCase()} tone="green" /></View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.tagline || item.description}</Muted><Text style={s.price}>Rs {item.priceInInr}</Text></Card></Pressable>} /></SafeAreaView></Screen>;
+  const [reports, setReports] = useState<any[]>([]);
+  const [insight, setInsight] = useState<any>(null);
+  useEffect(() => {
+    api.get<any[]>("/diagnostics/tests").then(setItems).catch(() => setItems(DEMO_MODE ? demoTests : []));
+    api.get<any[]>("/diagnostics/reports").then(setReports).catch(() => setReports([]));
+    api.get<any>("/ai/insight").then(setInsight).catch(() => setInsight(null));
+  }, []);
+  const packages = items.slice(0, 8);
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
+    <Header title="Blood Tests & Diagnostics" subtitle="Your diagnostic hub" />
+
+    <GlassCard contentStyle={{ gap: 8 }}>
+      <View style={s.visualRow}><View style={s.visualIcon}><FileText color={colors.primary} size={21} /></View><Badge label="NABL LABS" tone="green" /></View>
+      <Text style={s.cardTitle}>Understand what's driving your health</Text>
+      <Muted>Book a recommended panel, or upload an existing report for AI-assisted interpretation on your condition dashboard.</Muted>
+    </GlassCard>
+
+    <Text style={s.cardTitle}>Recommended test packages</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingRight: 12 }}>
+      {packages.length ? packages.map(item => <Pressable key={item._id} onPress={() => navigation.push("HealthTestDetail", { item })} style={testStyles.pkgCard}>
+        <Badge label={(item.category || "panel").toUpperCase()} tone="green" />
+        <Text style={testStyles.pkgTitle}>{item.name}</Text>
+        <Muted>{item.tagline || item.description}</Muted>
+        {(item.markers || []).length ? <Text style={testStyles.includes}>Includes: {(item.markers).slice(0, 4).map((marker: any) => marker.name || marker).join(", ")}{item.markers.length > 4 ? "…" : ""}</Text> : null}
+        <Text style={s.price}>Rs {item.priceInInr}{item.turnaroundHours ? ` · ${item.turnaroundHours}h` : ""}</Text>
+      </Pressable>) : <Muted>No packages loaded. Check your connection.</Muted>}
+    </ScrollView>
+
+    <RowButton icon={FileText} title="Upload your reports" subtitle="Scan or add a PDF / image — AI interprets it on your dashboard" onPress={() => navigation.navigate("Reports")} />
+
+    <Card style={{ gap: 4 }}>
+      <Text style={s.cardTitle}>Which tests should I take?</Text>
+      {TEST_GUIDANCE.map(row => <Pressable key={row.panel} onPress={() => { const match = items.find(item => item.name === row.panel); if (match) navigation.push("HealthTestDetail", { item: match }); }} style={testStyles.guideRow}>
+        <Text style={testStyles.guideCondition}>{row.condition}</Text>
+        <Muted>{row.panel} — {row.why}</Muted>
+      </Pressable>)}
+    </Card>
+
+    {insight?.recommendation ? <Card><View style={s.visualRow}><View style={s.visualIcon}><TrendingUp color={colors.primary} size={20} /></View><Badge label="LATEST AI INSIGHT" tone="purple" /></View><Muted>{insight.recommendation}</Muted></Card> : null}
+
+    <Card style={{ gap: 6 }}>
+      <Text style={s.cardTitle}>My uploaded reports</Text>
+      {reports.length ? reports.slice(0, 6).map(report => <Pressable key={report._id} onPress={() => navigation.push("Utility", { type: "report-detail", report })} style={testStyles.guideRow}>
+        <View style={s.visualRow}><Text style={testStyles.guideCondition}>{report.testId?.name || "Health report"}</Text><Badge label={(report.status || "processing").toUpperCase()} tone={report.status === "ready" ? "green" : "amber"} /></View>
+        <Muted>{report.summary || "Processing your sample."}{report.reportedAt ? ` · ${new Date(report.reportedAt).toLocaleDateString("en-IN")}` : ""}</Muted>
+      </Pressable>) : <Muted>No reports yet. Book a panel or upload one above.</Muted>}
+    </Card>
+
+    <Text style={s.cardTitle}>Biomarker categories</Text>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{BIOMARKER_CATEGORIES.map(category => <Chip key={category} label={category} />)}</View>
+
+    <Button title="Talk to an expert about your results" onPress={() => navigation.navigate("Experts")} />
+  </ScrollView></SafeAreaView></Screen>;
 }
+
+const testStyles = StyleSheet.create({
+  pkgCard: { width: 230, gap: 6, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  pkgTitle: { color: colors.text, fontSize: 15, fontWeight: "800", marginTop: 4 },
+  includes: { color: colors.faint, fontSize: 11, lineHeight: 15 },
+  guideRow: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.divider, gap: 2 },
+  guideCondition: { color: colors.text, fontSize: 13, fontWeight: "700" }
+});
 
 export function ExpertsScreen({ navigation }: NavProps) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { api.get<any[]>("/telehealth/experts").then(setItems).catch(() => setItems(DEMO_MODE ? demoExperts : [])); }, []);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Consult Experts" subtitle="Doctor, nutritionist and wellness support" />} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ExpertBooking", { item })}><Card><View style={s.visualRow}><View style={s.visualIcon}><UserRound color={colors.primary} size={21} /></View><Badge label={item.specialty} tone="purple" /></View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.bioQuote}</Muted><Text style={s.price}>Rs {item.consultationFeeInInr} - {item.sessionLengthMinutes} min</Text></Card></Pressable>} /></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Consult Experts" subtitle="Doctor, nutritionist and wellness support" />} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ExpertBooking", { item })}><Card><View style={s.visualRow}><View style={[s.visualIcon, item.avatarUrl ? { overflow: "hidden", backgroundColor: "transparent" } : null]}>{item.avatarUrl ? <Image source={{ uri: item.avatarUrl }} style={{ width: "100%", height: "100%" }} /> : <UserRound color={colors.primary} size={21} />}</View><Badge label={item.specialty} tone="purple" /></View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.bioQuote}</Muted><Text style={s.price}>Rs {item.consultationFeeInInr} - {item.sessionLengthMinutes} min</Text></Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
 export function AIAssistantScreen({ navigation, route }: NavProps) {
@@ -104,7 +173,7 @@ export function UtilityScreen({ navigation, route }: NavProps) {
 function ReportsScreen({ navigation }: NavProps) {
   const [reports, setReports] = useState<any[]>([]);
   useEffect(() => { api.get<any[]>("/diagnostics/reports").then(setReports).catch(() => setReports([])); }, []);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="My Reports" /><Muted>Lab reports and processing status from your booked tests.</Muted>{reports.map(report => <Pressable key={report._id} onPress={() => navigation.push("Utility", { type: "report-detail", report })}><Card><Badge label={report.status.toUpperCase()} tone={report.status === "ready" ? "green" : "amber"} /><Text style={s.cardTitle}>{report.testId?.name || "Health report"}</Text><Muted>{report.summary || "Your sample is being processed."}</Muted>{report.score != null ? <Text style={s.price}>Score {report.score}/100</Text> : null}</Card></Pressable>)}{!reports.length ? <Card><Text style={s.cardTitle}>No reports yet</Text><Muted>Book a health test to begin your report history.</Muted><Button title="Browse Health Tests" onPress={() => navigation.navigate("Tests")} /></Card> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="My Reports" /><Muted>Lab reports and processing status from your booked tests.</Muted>{reports.map(report => <Pressable key={report._id} onPress={() => navigation.push("Utility", { type: "report-detail", report })}><Card><View style={s.visualRow}><View style={s.visualIcon}><FileText color={colors.primary} size={20} /></View><Badge label={report.status.toUpperCase()} tone={report.status === "ready" ? "green" : "amber"} /></View><Text style={s.cardTitle}>{report.testId?.name || "Health report"}</Text><Muted>{report.summary || "Your sample is being processed."}</Muted>{report.score != null ? <Text style={s.price}>Score {report.score}/100</Text> : null}</Card></Pressable>)}{!reports.length ? <Card><Text style={s.cardTitle}>No reports yet</Text><Muted>Book a health test to begin your report history.</Muted><Button title="Browse Health Tests" onPress={() => navigation.navigate("Tests")} /></Card> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 function ReportDetailScreen({ navigation, route }: NavProps) {
@@ -125,7 +194,7 @@ function SymptomsScreen({ navigation }: NavProps) {
       setStatus(`${selected.length} symptoms saved locally. Sync will retry when the backend is reachable.`);
     }
   };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Symptoms Log" /><Muted>Tap symptoms you noticed today.</Muted>{symptoms.map(x => <RowButton key={x} title={x} subtitle={selected.includes(x) ? "Logged" : "Tap to log"} onPress={() => setSelected(v => v.includes(x) ? v.filter(y => y !== x) : [...v, x])} />)}<Button title="Save Symptoms" onPress={save} /><Card><Text style={s.cardTitle}>{status}</Text></Card></ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Symptoms Log" /><Muted>Tap symptoms you noticed today.</Muted>{symptoms.map(x => <RowButton key={x} icon={selected.includes(x) ? Check : Activity} title={x} subtitle={selected.includes(x) ? "Logged" : "Tap to log"} onPress={() => setSelected(v => v.includes(x) ? v.filter(y => y !== x) : [...v, x])} />)}<Button title="Save Symptoms" onPress={save} /><Card><Text style={s.cardTitle}>{status}</Text></Card></ScrollView></SafeAreaView></Screen>;
 }
 
 function ProgramTrackerScreen({ navigation, route }: NavProps) {
@@ -210,15 +279,15 @@ function ProgramTrackerScreen({ navigation, route }: NavProps) {
 function SearchScreen({ navigation }: NavProps) {
   const [query, setQuery] = useState("");
   const rows = [
-    { title: "PCOS Reversal", subtitle: "Program dashboard", screen: "ProgramDashboard", params: { programKey: "pcos" } },
-    { title: "Metabolic Reset", subtitle: "Program dashboard", screen: "ProgramDashboard", params: { programKey: "metabolic" } },
-    { title: "Myo-Inositol", subtitle: "Store catalog", screen: "Tabs", params: { screen: "Store" } },
-    { title: "Lab reports", subtitle: "Reports and markers", screen: "Utility", params: { type: "reports" } },
-    { title: "Book an expert", subtitle: "Telehealth consultants", screen: "Experts", params: undefined },
-    { title: "Device pairing", subtitle: "Connect CGM, watch, and scale", screen: "DevicePairing", params: undefined }
+    { title: "PCOS Reversal", subtitle: "Program dashboard", screen: "ProgramDashboard", params: { programKey: "pcos" }, icon: Activity },
+    { title: "Metabolic Reset", subtitle: "Program dashboard", screen: "ProgramDashboard", params: { programKey: "metabolic" }, icon: Activity },
+    { title: "Myo-Inositol", subtitle: "Store catalog", screen: "Tabs", params: { screen: "Store" }, icon: ShoppingBag },
+    { title: "Lab reports", subtitle: "Reports and markers", screen: "Utility", params: { type: "reports" }, icon: FileText },
+    { title: "Book an expert", subtitle: "Telehealth consultants", screen: "Experts", params: undefined, icon: UserRound },
+    { title: "Device pairing", subtitle: "Connect CGM, watch, and scale", screen: "DevicePairing", params: undefined, icon: Watch }
   ];
   const filtered = rows.filter(r => `${r.title} ${r.subtitle}`.toLowerCase().includes(query.toLowerCase()));
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Search" /><Muted>Global search across programs, store, reports, experts, and devices.</Muted><Field value={query} onChangeText={setQuery} placeholder="Search Yuktha" />{filtered.map(r => <RowButton key={r.title} title={r.title} subtitle={r.subtitle} onPress={() => navigation.navigate(r.screen, r.params)} />)}{!filtered.length ? <Card><Text style={s.cardTitle}>No results</Text><Muted>Try programs, reports, store, experts, or devices.</Muted></Card> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Search" /><Muted>Global search across programs, store, reports, experts, and devices.</Muted><Field value={query} onChangeText={setQuery} placeholder="Search Yuktha" />{filtered.map(r => <RowButton key={r.title} icon={r.icon} title={r.title} subtitle={r.subtitle} onPress={() => navigation.navigate(r.screen, r.params)} />)}{!filtered.length ? <Card><Text style={s.cardTitle}>No results</Text><Muted>Try programs, reports, store, experts, or devices.</Muted></Card> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 function HelpScreen({ navigation }: NavProps) {
@@ -229,7 +298,7 @@ function HelpScreen({ navigation }: NavProps) {
     Privacy: "Use export and consent controls from Profile. Health records remain tied to your authenticated account.",
     "Device troubleshooting": "Open Device Connections, scan nearby devices, and pair again if sync looks stale."
   };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Help Center" /><Muted>Support and FAQs for common app workflows.</Muted>{Object.keys(faqs).map(k => <RowButton key={k} title={k} subtitle={open === k ? faqs[k] : "Tap to view"} onPress={() => setOpen(k)} />)}<Button title="Open Privacy & Terms" onPress={() => navigation.push("Utility", { type: "policies" })} /><Button title="Open Device Connections" onPress={() => navigation.push("Utility", { type: "devices" })} /></ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Help Center" /><Muted>Support and FAQs for common app workflows.</Muted>{Object.keys(faqs).map(k => <RowButton key={k} icon={HelpCircle} title={k} subtitle={open === k ? faqs[k] : "Tap to view"} onPress={() => setOpen(k)} />)}<Button title="Open Privacy & Terms" onPress={() => navigation.push("Utility", { type: "policies" })} /><Button title="Open Device Connections" onPress={() => navigation.push("Utility", { type: "devices" })} /></ScrollView></SafeAreaView></Screen>;
 }
 
 function PoliciesScreen({ navigation }: NavProps) {
@@ -240,7 +309,7 @@ function PoliciesScreen({ navigation }: NavProps) {
       Alert.alert("Could not open policy", (error as Error).message);
     }
   };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}><Back navigation={navigation} title="Legal & Policies" /><Muted>Review the current public policies on yuktha.com. Links open securely in your browser.</Muted>{PUBLIC_POLICIES.map(policy => <RowButton key={policy.key} title={policy.title} subtitle={policy.description} onPress={() => void open(policy)} />)}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}><Back navigation={navigation} title="Legal & Policies" /><Muted>Review the current public policies on yuktha.com. Links open securely in your browser.</Muted>{PUBLIC_POLICIES.map(policy => <RowButton key={policy.key} icon={FileText} title={policy.title} subtitle={policy.description} onPress={() => void open(policy)} />)}</ScrollView></SafeAreaView></Screen>;
 }
 
 function PartnerSharingScreen({ navigation }: NavProps) {
@@ -269,7 +338,7 @@ function PartnerSharingScreen({ navigation }: NavProps) {
       Alert.alert("Invite accepted", "You can now view this shared health journey below.");
     } catch (error) { Alert.alert("Could not accept invite", (error as Error).message); } finally { setAcceptBusy(false); }
   };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Partner Sharing" /><Muted>Invite a partner and choose the read-only health journey updates they may see.</Muted><Field value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Partner email address" />{options.map(option => <RowButton key={option.key} title={option.label} subtitle={shared.includes(option.key) ? "Shared" : "Private"} onPress={() => toggle(option.key)} />)}<Button title={busy ? "Sending..." : "Send Invitation"} disabled={busy || !email.includes("@") || !shared.length} onPress={invite} />{invites.length ? <Text style={s.cardTitle}>People you've invited</Text> : null}{invites.map(item => <Pressable key={item._id} onPress={() => item.status === "active" && navigation.push("PartnerView", { shareId: item._id, ownerName: "You" })}><Card><Badge label={item.status.toUpperCase()} tone={item.status === "active" ? "green" : "amber"} /><Text style={s.cardTitle}>{item.partnerEmail}</Text><Muted>{item.sections.join(" · ")}</Muted><Button title="Revoke Access" onPress={() => revoke(item._id)} /></Card></Pressable>)}<Text style={s.cardTitle}>Accept a shared invite</Text><Muted>Enter the invite code someone sent you to view their read-only health journey.</Muted><Field value={inviteCode} onChangeText={value => setInviteCode(value.toUpperCase())} autoCapitalize="characters" placeholder="Invite code" /><Button title={acceptBusy ? "Accepting..." : "Accept Invite"} disabled={acceptBusy || inviteCode.trim().length < 4} onPress={accept} />{received.length ? <Text style={s.cardTitle}>Shared with you</Text> : null}{received.map(item => <Pressable key={item._id} onPress={() => navigation.push("PartnerView", { shareId: item._id, ownerName: item.ownerName })}><Card><Badge label="ACTIVE" tone="green" /><Text style={s.cardTitle}>{item.ownerName}</Text><Muted>{item.sections.join(" · ")}</Muted></Card></Pressable>)}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Partner Sharing" /><Muted>Invite a partner and choose the read-only health journey updates they may see.</Muted><Field value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Partner email address" />{options.map(option => <RowButton key={option.key} icon={shared.includes(option.key) ? Check : Share2} title={option.label} subtitle={shared.includes(option.key) ? "Shared" : "Private"} onPress={() => toggle(option.key)} />)}<Button title={busy ? "Sending..." : "Send Invitation"} disabled={busy || !email.includes("@") || !shared.length} onPress={invite} />{invites.length ? <Text style={s.cardTitle}>People you've invited</Text> : null}{invites.map(item => <Pressable key={item._id} onPress={() => item.status === "active" && navigation.push("PartnerView", { shareId: item._id, ownerName: "You" })}><Card><Badge label={item.status.toUpperCase()} tone={item.status === "active" ? "green" : "amber"} /><Text style={s.cardTitle}>{item.partnerEmail}</Text><Muted>{item.sections.join(" · ")}</Muted><Button title="Revoke Access" onPress={() => revoke(item._id)} /></Card></Pressable>)}<Text style={s.cardTitle}>Accept a shared invite</Text><Muted>Enter the invite code someone sent you to view their read-only health journey.</Muted><Field value={inviteCode} onChangeText={value => setInviteCode(value.toUpperCase())} autoCapitalize="characters" placeholder="Invite code" /><Button title={acceptBusy ? "Accepting..." : "Accept Invite"} disabled={acceptBusy || inviteCode.trim().length < 4} onPress={accept} />{received.length ? <Text style={s.cardTitle}>Shared with you</Text> : null}{received.map(item => <Pressable key={item._id} onPress={() => navigation.push("PartnerView", { shareId: item._id, ownerName: item.ownerName })}><Card><Badge label="ACTIVE" tone="green" /><Text style={s.cardTitle}>{item.ownerName}</Text><Muted>{item.sections.join(" · ")}</Muted></Card></Pressable>)}</ScrollView></SafeAreaView></Screen>;
 }
 
 const MINDFULNESS_SESSIONS = [
@@ -314,7 +383,7 @@ function FoodAnalysisScreen({ navigation }: NavProps) {
 function MealHistoryScreen({ navigation }: NavProps) {
   const [meals, setMeals] = useState<any[]>([]);
   useEffect(() => { api.get<any[]>("/tracking/meals").then(setMeals).catch(() => setMeals([])); }, []);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Snap Calories History" />{meals.map(meal => <Card key={meal._id}><Text style={s.cardTitle}>{meal.mealName || "Meal scan"}</Text><Text style={s.price}>{meal.aiAnalysis?.calories || "--"} kcal</Text><Muted>Protein {meal.aiAnalysis?.proteinG || 0}g - Carbs {meal.aiAnalysis?.carbsG || 0}g - Fat {meal.aiAnalysis?.fatG || 0}g - Fiber {meal.aiAnalysis?.fiberG || 0}g</Muted><Muted>Ingredients: {meal.mealName || "Not confirmed"}</Muted><Muted>{meal.capturedAt ? new Date(meal.capturedAt).toLocaleString() : "Saved meal"}</Muted></Card>)}{!meals.length ? <Card><Text style={s.cardTitle}>No saved meals</Text><Muted>Analyze a meal and save it to build your calorie history.</Muted></Card> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Snap Calories History" />{meals.map(meal => <Card key={meal._id}><View style={s.visualRow}><View style={s.visualIcon}><History color={colors.primary} size={20} /></View></View><Text style={s.cardTitle}>{meal.mealName || "Meal scan"}</Text><Text style={s.price}>{meal.aiAnalysis?.calories || "--"} kcal</Text><Muted>Protein {meal.aiAnalysis?.proteinG || 0}g - Carbs {meal.aiAnalysis?.carbsG || 0}g - Fat {meal.aiAnalysis?.fatG || 0}g - Fiber {meal.aiAnalysis?.fiberG || 0}g</Muted><Muted>Ingredients: {meal.mealName || "Not confirmed"}</Muted><Muted>{meal.capturedAt ? new Date(meal.capturedAt).toLocaleString() : "Saved meal"}</Muted></Card>)}{!meals.length ? <Card><Text style={s.cardTitle}>No saved meals</Text><Muted>Analyze a meal and save it to build your calorie history.</Muted></Card> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 function DevicesScreen({ navigation }: NavProps) {
@@ -450,7 +519,8 @@ export function DetailScreen({ navigation, route }: NavProps) {
   const [selectedTime, setSelectedTime] = useState("10:00");
   const scheduledAt = new Date(selectedDate); const [hours, minutes] = selectedTime.split(":").map(Number); scheduledAt.setHours(hours, minutes, 0, 0);
   const book = async () => { try { if (isExpert) { const appointment = await api.post<any>("/telehealth/appointments", { expertId: item._id, scheduledAt: scheduledAt.toISOString(), concern }); if (appointment.status === "confirmed" && appointment.paymentSource === "bundle_credit") { setStatus(`Confirmed with a bundle consultation credit for ${scheduledAt.toLocaleString()}`); return; } navigation.push("Utility", { type: "checkout", appointment, amountInInr: appointment.feeInInr }); return; } await api.post(`/diagnostics/tests/${item._id}/bookings`, { scheduledAt: scheduledAt.toISOString(), collectionType: "home", address: "Saved profile address" }); setStatus(`Booked for ${scheduledAt.toLocaleString()}`); } catch (error) { Alert.alert("Booking failed", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title={item.name || "Detail"} /><Card><Text style={s.big}>{item.name || "Native detail"}</Text><Muted>{item.description || item.tagline || item.bioQuote || "Details are ready."}</Muted>{item.priceInInr ? <Text style={s.price}>Rs {item.priceInInr}</Text> : null}{isExpert ? <><Text style={s.price}>Rs {item.consultationFeeInInr}</Text><Muted>Fee for a private real-time 1:1 consultation. Payment does not unlock digital app features.</Muted></> : null}</Card>{isExpert || isTest ? <><Text style={s.cardTitle}>Select date</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{dates.map(date => <Pressable key={date.toISOString()} onPress={() => setSelectedDate(date.toISOString())}><Badge label={date.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })} tone={selectedDate === date.toISOString() ? "rose" : "green"} /></Pressable>)}</View><Text style={s.cardTitle}>Available times</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{["09:00", "10:00", "11:30", "14:00", "16:30"].map(time => <Pressable key={time} onPress={() => setSelectedTime(time)}><Badge label={time} tone={selectedTime === time ? "rose" : "green"} /></Pressable>)}</View></> : null}{isExpert ? <Field value={concern} onChangeText={setConcern} placeholder="What would you like help with?" /> : null}{isExpert || isTest ? <Button title={isExpert ? "Continue to Consultation Payment" : "Confirm Home Collection"} onPress={book} /> : <Button title="Continue to Checkout" onPress={() => navigation.push("StoreCheckout", { amountInInr: item.priceInInr || 899, items: [{ productId: item._id, qty: 1 }] })} />}{status ? <Card><Text style={s.cardTitle}>{status}</Text></Card> : null}{isExpert ? <Button title="View My Appointments" onPress={() => navigation.push("Utility", { type: "appointments" })} /> : null}</ScrollView></SafeAreaView></Screen>;
+  const heroImage = item.images?.[0] || item.avatarUrl;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title={item.name || "Detail"} />{heroImage ? <Image source={{ uri: heroImage }} style={{ width: "100%", height: 200, borderRadius: 20 }} resizeMode="cover" /> : null}<Card><Text style={s.big}>{item.name || "Native detail"}</Text><Muted>{item.description || item.tagline || item.bioQuote || "Details are ready."}</Muted>{item.priceInInr ? <Text style={s.price}>Rs {item.priceInInr}</Text> : null}{isExpert ? <><Text style={s.price}>Rs {item.consultationFeeInInr}</Text><Muted>Fee for a private real-time 1:1 consultation. Payment does not unlock digital app features.</Muted></> : null}</Card>{isExpert || isTest ? <><Text style={s.cardTitle}>Select date</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{dates.map(date => <Pressable key={date.toISOString()} onPress={() => setSelectedDate(date.toISOString())}><Badge label={date.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })} tone={selectedDate === date.toISOString() ? "rose" : "green"} /></Pressable>)}</View><Text style={s.cardTitle}>Available times</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{["09:00", "10:00", "11:30", "14:00", "16:30"].map(time => <Pressable key={time} onPress={() => setSelectedTime(time)}><Badge label={time} tone={selectedTime === time ? "rose" : "green"} /></Pressable>)}</View></> : null}{isExpert ? <Field value={concern} onChangeText={setConcern} placeholder="What would you like help with?" /> : null}{isExpert || isTest ? <Button title={isExpert ? "Continue to Consultation Payment" : "Confirm Home Collection"} onPress={book} /> : <Button title="Continue to Checkout" onPress={() => navigation.push("StoreCheckout", { amountInInr: item.priceInInr || 899, items: [{ productId: item._id, qty: 1 }] })} />}{status ? <Card><Text style={s.cardTitle}>{status}</Text></Card> : null}{isExpert ? <Button title="View My Appointments" onPress={() => navigation.push("Utility", { type: "appointments" })} /> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 export function DevicePairingScreen({ navigation }: NavProps) {
@@ -458,37 +528,167 @@ export function DevicePairingScreen({ navigation }: NavProps) {
   const [connected, setConnected] = useState<string[]>([]);
   useEffect(() => { api.post<any[]>("/devices/scan", {}).then(setDevices).catch(error => Alert.alert("Device scan unavailable", (error as Error).message)); }, []);
   const connect = async (d: any) => { try { await api.post("/devices/connect", d); setConnected(v => [...new Set([...v, d.deviceId])]); } catch (error) { Alert.alert("Could not connect device", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Device Pairing" /><Text style={s.cardTitle}>Guided setup</Text><RowButton title="Set up a CGM sensor" subtitle="Abbott Libre 3 or Dexcom G7" onPress={() => navigation.navigate("DeviceOnboardingCGM")} /><RowButton title="Set up a smart scale" subtitle="Bluetooth body-composition scale" onPress={() => navigation.navigate("DeviceOnboardingScale")} /><Card><Watch color={colors.green} /><Text style={s.cardTitle}>{devices.length ? "Devices found" : "Use your health platform"}</Text><Muted>{devices.length ? "Select a supported device to pair." : "Pair wearables in Apple Health or Health Connect, then use Connect HealthKit / Health Connect on the previous screen. Yuktha does not simulate nearby devices."}</Muted></Card>{devices.map(d => <RowButton key={d.deviceId} title={d.name} subtitle={connected.includes(d.deviceId) ? "Connected" : `Signal: ${d.signal || "Available"}`} onPress={() => connect(d)} />)}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Device Pairing" /><Text style={s.cardTitle}>Guided setup</Text><RowButton icon={Radio} title="Set up a CGM sensor" subtitle="Abbott Libre 3 or Dexcom G7" onPress={() => navigation.navigate("DeviceOnboardingCGM")} /><RowButton icon={Bluetooth} title="Set up a smart scale" subtitle="Bluetooth body-composition scale" onPress={() => navigation.navigate("DeviceOnboardingScale")} /><Card><Watch color={colors.green} /><Text style={s.cardTitle}>{devices.length ? "Devices found" : "Use your health platform"}</Text><Muted>{devices.length ? "Select a supported device to pair." : "Pair wearables in Apple Health or Health Connect, then use Connect HealthKit / Health Connect on the previous screen. Yuktha does not simulate nearby devices."}</Muted></Card>{devices.map(d => <RowButton key={d.deviceId} icon={connected.includes(d.deviceId) ? Check : Watch} title={d.name} subtitle={connected.includes(d.deviceId) ? "Connected" : `Signal: ${d.signal || "Available"}`} onPress={() => connect(d)} />)}</ScrollView></SafeAreaView></Screen>;
 }
 
+const profileStyles = StyleSheet.create({
+  identityRow: { flexDirection: "row", alignItems: "center", gap: 14 },
+  avatar: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: colors.primary, backgroundColor: "rgba(240,90,79,0.12)", alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  avatarImage: { width: "100%", height: "100%" },
+  avatarText: { color: colors.primary, fontSize: 24, fontWeight: "900" },
+  name: { color: colors.text, fontSize: 19, fontWeight: "800", marginBottom: 2 },
+  pillRow: { flexDirection: "row", gap: 8, marginTop: 8, flexWrap: "wrap" },
+  demoGrid: { flexDirection: "row", flexWrap: "wrap", marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.divider, gap: 10 },
+  demoTile: { flexGrow: 1, flexBasis: "20%", alignItems: "center" },
+  demoValue: { color: colors.text, fontSize: 15, fontWeight: "800" },
+  demoLabel: { color: colors.faint, fontSize: 10, marginTop: 2, textTransform: "uppercase", letterSpacing: .4 },
+  pillWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
+  groupLabel: { color: colors.faint, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: .6, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
+  groupRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  groupRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
+  iconWell: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(100,180,170,0.14)", alignItems: "center", justifyContent: "center" },
+  rowLabel: { flex: 1, color: colors.text, fontSize: 14, fontWeight: "700" },
+  rowSub: { color: colors.faint, fontSize: 11, marginTop: 2 },
+  chev: { color: colors.faint, fontSize: 20 },
+  journeyGrid: { flexDirection: "row", paddingHorizontal: 16, paddingBottom: 16, paddingTop: 2 },
+  journeyTile: { flex: 1, alignItems: "center" },
+  journeyValue: { color: colors.text, fontSize: 22, fontWeight: "900" },
+  toggleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12 },
+  enableLink: { color: colors.primary, fontSize: 13, fontWeight: "800" },
+  logoutBtn: { minHeight: 52, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: "rgba(255,255,255,0.6)", alignItems: "center", justifyContent: "center" },
+  logoutText: { color: colors.muted, fontSize: 15, fontWeight: "800" },
+  footer: { textAlign: "center", color: colors.faint, fontSize: 11, paddingBottom: 4 }
+});
+
 export function ProfileNativeScreen({ navigation }: NavProps) {
-  const { user, logout } = useAuth();
+  const { user, logout, reload } = useAuth();
   const [pushStatus, setPushStatus] = useState("Push notifications are not registered on this device.");
-  const sections = [
-    { label: "Edit Personal Information", type: "profile-edit", icon: UserCog },
-    { label: "Emergency Contact", type: "emergency-contact", icon: ShieldCheck },
-    { label: "My Product Bundles", type: "subscriptions", icon: CreditCard },
-    { label: "Orders & Payments", type: "orders", icon: Package },
-    { label: "My Appointments", type: "appointments", icon: CalendarDays },
-    { label: "My Reports", type: "reports", icon: FileText },
-    { label: "Snap Calories History", type: "meal-history", icon: History },
-    { label: "Symptoms Log", type: "symptoms", icon: Activity },
-    { label: "Manage Reminders", type: "reminders", icon: CalendarDays },
-    { label: "Notifications", type: "notifications", icon: Bell },
-    { label: "Notification Preferences", type: "preferences", icon: Settings },
-    { label: "Mindfulness", type: "mindfulness", icon: Play },
-    { label: "Device Connections", type: "devices", icon: Watch },
-    { label: "Partner Sharing", type: "partner", icon: Share2 },
-    { label: "Privacy & Terms", type: "policies", icon: FileText },
-    { label: "Data & Security Controls", type: "data-controls", icon: ShieldCheck },
-    { label: "Help Center", type: "help", icon: HelpCircle }
-  ];
   const enablePush = async () => {
     try { const result = await registerPushNotifications(); setPushStatus(result.status); } catch (e) { Alert.alert("Push setup failed", (e as Error).message); }
   };
-  const profile = user?.profile;
+  const profile = user?.profile as any;
   const membership = (user as any)?.membership;
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Header title={profile?.name || "Yuktha Member"} subtitle={user?.email} right={<UserRound color={colors.primary} />} /><GlassCard><Badge label={`${membership?.tier || "free"} member`.toUpperCase()} tone={membership?.tier === "premium" ? "rose" : "green"} /><Text style={s.cardTitle}>Health profile</Text><Muted>{[profile?.heightCm && `${profile.heightCm}cm`, profile?.weightKg && `${profile.weightKg}kg`, ...(profile?.conditions || [])].filter(Boolean).join(" - ") || "Complete your personal and health information"}</Muted><Muted>{membership?.memberIdCode ? `Member ID ${membership.memberIdCode}` : ""}</Muted></GlassCard><Button title="Enable Push Notifications" onPress={enablePush} /><Muted>{pushStatus}</Muted>{sections.map(({ label, type, icon }) => <RowButton key={type} icon={icon} title={label} onPress={() => type === "reminders" ? navigation.navigate("Track") : type === "notifications" ? navigation.navigate("Notifications") : navigation.push("Utility", { type })} />)}<Button title="Log Out" onPress={logout} /></ScrollView></SafeAreaView></Screen>;
+  const conditions: string[] = profile?.conditions || [];
+  const heightCm = profile?.heightCm;
+  const weightKg = profile?.weightKg;
+  const bmi = heightCm && weightKg ? (weightKg / ((heightCm / 100) ** 2)).toFixed(1) : undefined;
+  const age = profile?.dateOfBirth ? Math.floor((Date.now() - new Date(profile.dateOfBirth).getTime()) / 31557600000) : undefined;
+  const memberSince = membership?.joinedAt ? new Date(membership.joinedAt) : undefined;
+  const monthsAsMember = memberSince ? Math.max(0, Math.floor((Date.now() - memberSince.getTime()) / 2629800000)) : undefined;
+  const initial = (profile?.name || user?.email || "Y").trim().charAt(0).toUpperCase();
+  const go = (type: string) => type === "reminders" ? navigation.navigate("Track") : type === "notifications" ? navigation.navigate("Notifications") : navigation.push("Utility", { type });
+
+  const [consultationsCount, setConsultationsCount] = useState(0);
+  const [activePlansCount, setActivePlansCount] = useState(0);
+  useEffect(() => {
+    api.get<any[]>("/telehealth/appointments").then(items => setConsultationsCount(items.length)).catch(() => setConsultationsCount(0));
+    api.get<any[]>("/subscriptions").then(items => setActivePlansCount(items.filter(item => item.status === "active").length)).catch(() => setActivePlansCount(0));
+  }, []);
+
+  const notifPrefs = (user as any)?.notificationPrefs || {};
+  const [prefs, setPrefs] = useState({ medicationReminders: notifPrefs.medicationReminders !== false, appointmentAlerts: notifPrefs.appointmentAlerts !== false, healthInsights: notifPrefs.healthInsights !== false });
+  useEffect(() => { setPrefs({ medicationReminders: notifPrefs.medicationReminders !== false, appointmentAlerts: notifPrefs.appointmentAlerts !== false, healthInsights: notifPrefs.healthInsights !== false }); }, [user]);
+  const notifRows: { key: keyof typeof prefs; label: string }[] = [
+    { key: "medicationReminders", label: "Medication Reminders" },
+    { key: "appointmentAlerts", label: "Appointment Alerts" },
+    { key: "healthInsights", label: "Health Insights" }
+  ];
+  const toggleNotif = async (key: keyof typeof prefs) => {
+    const previous = prefs;
+    const next = { ...prefs, [key]: !prefs[key] };
+    setPrefs(next);
+    try { await api.patch("/users/me/notification-prefs", { [key]: next[key] }); await reload(); }
+    catch (error) { setPrefs(previous); Alert.alert("Could not update preference", (error as Error).message); }
+  };
+  const groups = [
+    { title: "Personal", items: [
+      { label: "Edit Personal Information", type: "profile-edit", icon: UserCog },
+      { label: "Emergency Contact", type: "emergency-contact", icon: ShieldCheck }
+    ] },
+    { title: "My Activity", items: [
+      { label: "My Product Bundles", type: "subscriptions", icon: CreditCard },
+      { label: "Orders & Payments", type: "orders", icon: Package },
+      { label: "My Appointments", type: "appointments", icon: CalendarDays }
+    ] },
+    { title: "Health & Wellness", items: [
+      { label: "My Reports", type: "reports", icon: FileText },
+      { label: "Snap Calories History", type: "meal-history", icon: History },
+      { label: "Symptoms Log", type: "symptoms", icon: Activity },
+      { label: "Manage Reminders", type: "reminders", icon: CalendarDays },
+      { label: "Mindfulness", type: "mindfulness", icon: Play }
+    ] },
+    { title: "App Settings", items: [
+      { label: "Notifications", type: "notifications", icon: Bell },
+      { label: "Notification Preferences", type: "preferences", icon: Settings },
+      { label: "Device Connections", type: "devices", icon: Watch },
+      { label: "Partner Sharing", type: "partner", icon: Share2 },
+      { label: "Privacy & Terms", type: "policies", icon: FileText },
+      { label: "Data & Security Controls", type: "data-controls", icon: ShieldCheck },
+      { label: "Help Center", type: "help", icon: HelpCircle }
+    ] }
+  ];
+  return <Screen background={["#FFFFFF", "#FFFFFF"]}><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
+    <Header title="Profile" right={<Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings" hitSlop={8} onPress={() => go("profile-edit")} style={s.iconBtn}><Settings color={colors.primary} size={18} /></Pressable>} />
+
+    <GlassCard>
+      <View style={profileStyles.identityRow}>
+        <View style={profileStyles.avatar}>{profile?.avatarUrl ? <Image source={{ uri: profile.avatarUrl }} style={profileStyles.avatarImage} /> : <Text style={profileStyles.avatarText}>{initial}</Text>}</View>
+        <View style={{ flex: 1 }}>
+          <Text selectable style={profileStyles.name}>{profile?.name || "Yuktha Member"}</Text>
+          <Muted>{membership?.memberIdCode ? `ID: ${membership.memberIdCode}` : user?.email}</Muted>
+          {memberSince ? <Text style={profileStyles.rowSub}>Member since {memberSince.toLocaleDateString(undefined, { month: "short", year: "numeric" })}{monthsAsMember ? ` · ${monthsAsMember} ${monthsAsMember === 1 ? "month" : "months"}` : ""}</Text> : null}
+          <View style={profileStyles.pillRow}>
+            <Badge label={`${membership?.tier || "free"} member`.toUpperCase()} tone={membership?.tier === "premium" ? "rose" : "green"} />
+            {membership?.verified ? <Badge label="Verified" tone="green" /> : null}
+          </View>
+        </View>
+      </View>
+      {(age || heightCm || weightKg || bmi) ? <View style={profileStyles.demoGrid}>
+        {age ? <View style={profileStyles.demoTile}><Text style={profileStyles.demoValue}>{age}</Text><Text style={profileStyles.demoLabel}>Age</Text></View> : null}
+        {heightCm ? <View style={profileStyles.demoTile}><Text style={profileStyles.demoValue}>{heightCm}cm</Text><Text style={profileStyles.demoLabel}>Height</Text></View> : null}
+        {weightKg ? <View style={profileStyles.demoTile}><Text style={profileStyles.demoValue}>{weightKg}kg</Text><Text style={profileStyles.demoLabel}>Weight</Text></View> : null}
+        {bmi ? <View style={profileStyles.demoTile}><Text style={profileStyles.demoValue}>{bmi}</Text><Text style={profileStyles.demoLabel}>BMI</Text></View> : null}
+      </View> : null}
+    </GlassCard>
+
+    {conditions.length ? <GlassCard contentStyle={{ padding: 0 }}>
+      <Text style={profileStyles.groupLabel}>Health Conditions</Text>
+      <View style={[profileStyles.pillWrap, { paddingHorizontal: 16, paddingBottom: 16 }]}>{conditions.map(c => <Badge key={c} label={c} tone="rose" />)}</View>
+    </GlassCard> : null}
+
+    <GlassCard contentStyle={{ padding: 0 }}>
+      <Text style={profileStyles.groupLabel}>Your Journey</Text>
+      <View style={profileStyles.journeyGrid}>
+        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{consultationsCount}</Text><Text style={profileStyles.demoLabel}>Consultations</Text></View>
+        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{activePlansCount}</Text><Text style={profileStyles.demoLabel}>Active Plans</Text></View>
+        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{monthsAsMember ?? 0}</Text><Text style={profileStyles.demoLabel}>Months</Text></View>
+      </View>
+    </GlassCard>
+
+    {groups.map(group => <GlassCard key={group.title} contentStyle={{ padding: 0 }}>
+      <Text style={profileStyles.groupLabel}>{group.title}</Text>
+      {group.items.map((item, i) => <Pressable key={item.type} accessibilityRole="button" accessibilityLabel={item.label} onPress={() => go(item.type)} style={({ pressed }) => [profileStyles.groupRow, i < group.items.length - 1 && profileStyles.groupRowBorder, pressed && { opacity: .7 }]}>
+        <View style={profileStyles.iconWell}><item.icon color={colors.primary} size={18} /></View>
+        <Text style={profileStyles.rowLabel}>{item.label}</Text>
+        <Text style={profileStyles.chev}>{">"}</Text>
+      </Pressable>)}
+    </GlassCard>)}
+
+    <GlassCard contentStyle={{ padding: 0 }}>
+      <Text style={profileStyles.groupLabel}>Notifications</Text>
+      {notifRows.map(({ key, label }) => <View key={key} style={[profileStyles.toggleRow, profileStyles.groupRowBorder]}>
+        <Text style={profileStyles.rowLabel}>{label}</Text>
+        <Switch value={prefs[key]} onValueChange={() => toggleNotif(key)} trackColor={{ false: colors.divider, true: colors.primary }} thumbColor="#FFFFFF" ios_backgroundColor={colors.divider} />
+      </View>)}
+      <Pressable accessibilityRole="button" accessibilityLabel="Enable push notifications" onPress={enablePush} style={({ pressed }) => [profileStyles.toggleRow, pressed && { opacity: .7 }]}>
+        <View style={{ flex: 1 }}><Text style={profileStyles.rowLabel}>Push Notifications</Text><Text style={profileStyles.rowSub}>{pushStatus}</Text></View>
+        <Text style={profileStyles.enableLink}>Enable</Text>
+      </Pressable>
+    </GlassCard>
+
+    <Pressable accessibilityRole="button" accessibilityLabel="Log out" onPress={logout} style={({ pressed }) => [profileStyles.logoutBtn, pressed && { opacity: .7 }]}><Text style={profileStyles.logoutText}>Log Out</Text></Pressable>
+    <Text style={profileStyles.footer}>Yuktha v1.0.0 · Privacy Policy · Terms of Service</Text>
+  </ScrollView></SafeAreaView></Screen>;
 }
 
 function ProfileEditScreen({ navigation }: NavProps) {
@@ -506,7 +706,7 @@ function AppointmentsScreen({ navigation }: NavProps) {
   const load = () => api.get<any[]>("/telehealth/appointments").then(setItems).catch(() => setItems([]));
   useEffect(() => { void load(); }, []);
   const cancel = async (id: string) => { try { await api.post(`/telehealth/appointments/${id}/cancel`); await load(); } catch (error) { Alert.alert("Could not cancel", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="My Appointments" />{items.map(item => <Card key={item._id}><Badge label={item.status.replaceAll("_", " ").toUpperCase()} tone={item.status === "cancelled" || item.status === "pending_payment" ? "amber" : "green"} /><Text style={s.cardTitle}>{item.expertId?.name || "Expert consultation"}</Text><Muted>{new Date(item.scheduledAt).toLocaleString()}</Muted><Muted>{item.concern || "General consultation"}</Muted>{item.status === "pending_payment" && new Date(item.paymentExpiresAt) > new Date() ? <><Button title="Complete Consultation Payment" onPress={() => navigation.push("Utility", { type: "checkout", appointment: item, amountInInr: item.feeInInr })} /><Button title="Cancel Appointment" onPress={() => cancel(item._id)} /></> : null}{["booked", "confirmed"].includes(item.status) ? <><Button title="Open Secure Consultation" onPress={() => navigation.push("Utility", { type: "video", appointment: item })} /><Button title="Cancel Appointment" onPress={() => cancel(item._id)} /></> : null}</Card>)}{!items.length ? <Card><Text style={s.cardTitle}>No appointments</Text><Muted>Book an expert consultation to see it here.</Muted><Button title="Browse Experts" onPress={() => navigation.navigate("Experts")} /></Card> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="My Appointments" />{items.map(item => <Card key={item._id}><View style={s.visualRow}><View style={s.visualIcon}><CalendarDays color={colors.primary} size={20} /></View><Badge label={item.status.replaceAll("_", " ").toUpperCase()} tone={item.status === "cancelled" || item.status === "pending_payment" ? "amber" : "green"} /></View><Text style={s.cardTitle}>{item.expertId?.name || "Expert consultation"}</Text><Muted>{new Date(item.scheduledAt).toLocaleString()}</Muted><Muted>{item.concern || "General consultation"}</Muted>{item.status === "pending_payment" && new Date(item.paymentExpiresAt) > new Date() ? <><Button title="Complete Consultation Payment" onPress={() => navigation.push("Utility", { type: "checkout", appointment: item, amountInInr: item.feeInInr })} /><Button title="Cancel Appointment" onPress={() => cancel(item._id)} /></> : null}{["booked", "confirmed"].includes(item.status) ? <><Button title="Open Secure Consultation" onPress={() => navigation.push("Utility", { type: "video", appointment: item })} /><Button title="Cancel Appointment" onPress={() => cancel(item._id)} /></> : null}</Card>)}{!items.length ? <Card><Text style={s.cardTitle}>No appointments</Text><Muted>Book an expert consultation to see it here.</Muted><Button title="Browse Experts" onPress={() => navigation.navigate("Experts")} /></Card> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 function SubscriptionsScreen({ navigation }: NavProps) {
@@ -514,13 +714,13 @@ function SubscriptionsScreen({ navigation }: NavProps) {
   const load = () => api.get<any[]>("/subscriptions").then(setItems).catch(() => setItems([]));
   useEffect(() => { void load(); }, []);
   const cancel = async (id: string) => { try { await api.post(`/subscriptions/${id}/cancel`); await load(); } catch (error) { Alert.alert("Could not cancel future fulfilment", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="My Product Bundles" />{items.map(item => <Card key={item._id}><Badge label={item.status.toUpperCase()} tone={item.status === "active" ? "green" : "amber"} /><Text style={s.cardTitle}>{item.planLabel || "Yuktha physical bundle"}</Text><Muted>{item.programKey} - Rs {item.amountInInr}</Muted><Muted>{item.currentPeriodEnd ? `Bundle period ends ${new Date(item.currentPeriodEnd).toLocaleDateString()}` : "Fulfilment details pending"}</Muted><Muted>Digital app access is not linked to this order.</Muted>{["active", "pending"].includes(item.status) ? <Button title="Cancel Future Fulfilment" onPress={() => cancel(item._id)} /> : null}</Card>)}{!items.length ? <Card><Text style={s.cardTitle}>No active product bundle</Text><Muted>Core app and AI features are already included. Physical product bundles and private 1:1 services are optional.</Muted><Button title="Browse Optional Bundles" onPress={() => navigation.navigate("Tabs", { screen: "Programs" })} /></Card> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="My Product Bundles" />{items.map(item => <Card key={item._id}><View style={s.visualRow}><View style={s.visualIcon}><CreditCard color={colors.primary} size={20} /></View><Badge label={item.status.toUpperCase()} tone={item.status === "active" ? "green" : "amber"} /></View><Text style={s.cardTitle}>{item.planLabel || "Yuktha physical bundle"}</Text><Muted>{item.programKey} - Rs {item.amountInInr}</Muted><Muted>{item.currentPeriodEnd ? `Bundle period ends ${new Date(item.currentPeriodEnd).toLocaleDateString()}` : "Fulfilment details pending"}</Muted><Muted>Digital app access is not linked to this order.</Muted>{["active", "pending"].includes(item.status) ? <Button title="Cancel Future Fulfilment" onPress={() => cancel(item._id)} /> : null}</Card>)}{!items.length ? <Card><Text style={s.cardTitle}>No active product bundle</Text><Muted>Core app and AI features are already included. Physical product bundles and private 1:1 services are optional.</Muted><Button title="Browse Optional Bundles" onPress={() => navigation.navigate("Tabs", { screen: "Programs" })} /></Card> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 function OrdersScreen({ navigation }: NavProps) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { api.get<any[]>("/payments/orders").then(setItems).catch(() => setItems([])); }, []);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Orders & Payments" />{items.map(item => <Card key={item._id}><Badge label={(item.status || "created").toUpperCase()} tone={item.status === "paid" ? "green" : "amber"} /><Text style={s.cardTitle}>{["physical_bundle", "plan"].includes(item.source) ? "Physical product bundle" : item.source === "consultation" ? "Private 1:1 consultation" : "Store order"}</Text><Text style={s.price}>Rs {item.amountInInr}</Text><Muted>{new Date(item.createdAt).toLocaleString()}</Muted></Card>)}{!items.length ? <Card><Text style={s.cardTitle}>No orders yet</Text><Muted>Your physical product and qualifying real-world service payments will appear here.</Muted></Card> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Orders & Payments" />{items.map(item => <Card key={item._id}><View style={s.visualRow}><View style={s.visualIcon}><Package color={colors.primary} size={20} /></View><Badge label={(item.status || "created").toUpperCase()} tone={item.status === "paid" ? "green" : "amber"} /></View><Text style={s.cardTitle}>{["physical_bundle", "plan"].includes(item.source) ? "Physical product bundle" : item.source === "consultation" ? "Private 1:1 consultation" : "Store order"}</Text><Text style={s.price}>Rs {item.amountInInr}</Text><Muted>{new Date(item.createdAt).toLocaleString()}</Muted></Card>)}{!items.length ? <Card><Text style={s.cardTitle}>No orders yet</Text><Muted>Your physical product and qualifying real-world service payments will appear here.</Muted></Card> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 function PreferencesScreen({ navigation }: NavProps) {
@@ -529,7 +729,7 @@ function PreferencesScreen({ navigation }: NavProps) {
   const [prefs, setPrefs] = useState({ medicationReminders: current.medicationReminders !== false, appointmentAlerts: current.appointmentAlerts !== false, healthInsights: current.healthInsights !== false });
   const toggle = (key: keyof typeof prefs) => setPrefs(value => ({ ...value, [key]: !value[key] }));
   const save = async () => { try { await api.patch("/users/me/notification-prefs", prefs); await reload(); Alert.alert("Preferences saved", "Your notification choices have been updated."); } catch (error) { Alert.alert("Could not save preferences", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Notification Preferences" /><RowButton title="Medication reminders" subtitle={prefs.medicationReminders ? "Enabled" : "Disabled"} onPress={() => toggle("medicationReminders")} /><RowButton title="Appointment alerts" subtitle={prefs.appointmentAlerts ? "Enabled" : "Disabled"} onPress={() => toggle("appointmentAlerts")} /><RowButton title="Health insights" subtitle={prefs.healthInsights ? "Enabled" : "Disabled"} onPress={() => toggle("healthInsights")} /><Button title="Save Preferences" onPress={save} /></ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Notification Preferences" /><RowButton icon={Bell} title="Medication reminders" subtitle={prefs.medicationReminders ? "Enabled" : "Disabled"} onPress={() => toggle("medicationReminders")} /><RowButton icon={CalendarDays} title="Appointment alerts" subtitle={prefs.appointmentAlerts ? "Enabled" : "Disabled"} onPress={() => toggle("appointmentAlerts")} /><RowButton icon={TrendingUp} title="Health insights" subtitle={prefs.healthInsights ? "Enabled" : "Disabled"} onPress={() => toggle("healthInsights")} /><Button title="Save Preferences" onPress={save} /></ScrollView></SafeAreaView></Screen>;
 }
 
 function DataControlsScreen({ navigation }: NavProps) {
@@ -577,7 +777,7 @@ function ReminderManageScreen({ navigation, route }: NavProps) {
     }
   };
   const remove = () => Alert.alert("Delete reminder?", name, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: async () => { await api.delete(`/tracking/reminders/${item._id}`); navigation.goBack(); } }]);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}><Back navigation={navigation} title="Manage Reminder" />{locked ? <Card><ShieldCheck color={colors.green} size={20} /><Text selectable style={s.cardTitle}>Clinician-managed treatment</Text><Muted>Dose and treatment details are protected. You can change alert timing or report a concern.</Muted></Card> : null}<Field value={name} onChangeText={setName} editable={!locked} placeholder="Reminder title" /><Field value={action} onChangeText={setAction} placeholder="Reminder action" />{item.category === "treatment" ? <><Field value={amount} onChangeText={setAmount} editable={!locked} keyboardType="decimal-pad" placeholder="Dosage" /><Field value={unit} onChangeText={setUnit} editable={!locked} placeholder="Unit" /></> : null}<Field value={time} onChangeText={setTime} placeholder="Time (HH:mm)" />{["before", "with", "after", "none"].map(value => <RowButton key={value} title={`${value[0].toUpperCase()}${value.slice(1)} meal`} subtitle={relation === value ? "Selected" : "Tap to select"} onPress={() => setRelation(value)} />)}<RowButton title="Reminder alert" subtitle={alerts ? "Enabled" : "Disabled"} onPress={() => setAlerts(value => !value)} /><Button title="Save Changes" onPress={save} /><Button title="Delete Reminder" onPress={remove} /></ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}><Back navigation={navigation} title="Manage Reminder" />{locked ? <Card><ShieldCheck color={colors.green} size={20} /><Text selectable style={s.cardTitle}>Clinician-managed treatment</Text><Muted>Dose and treatment details are protected. You can change alert timing or report a concern.</Muted></Card> : null}<Field value={name} onChangeText={setName} editable={!locked} placeholder="Reminder title" /><Field value={action} onChangeText={setAction} placeholder="Reminder action" />{item.category === "treatment" ? <><Field value={amount} onChangeText={setAmount} editable={!locked} keyboardType="decimal-pad" placeholder="Dosage" /><Field value={unit} onChangeText={setUnit} editable={!locked} placeholder="Unit" /></> : null}<Field value={time} onChangeText={setTime} placeholder="Time (HH:mm)" />{["before", "with", "after", "none"].map(value => <RowButton key={value} icon={relation === value ? Check : Utensils} title={`${value[0].toUpperCase()}${value.slice(1)} meal`} subtitle={relation === value ? "Selected" : "Tap to select"} onPress={() => setRelation(value)} />)}<RowButton icon={Bell} title="Reminder alert" subtitle={alerts ? "Enabled" : "Disabled"} onPress={() => setAlerts(value => !value)} /><Button title="Save Changes" onPress={save} /><Button title="Delete Reminder" onPress={remove} /></ScrollView></SafeAreaView></Screen>;
 }
 
 function EmergencyContactScreen({ navigation }: NavProps) {
