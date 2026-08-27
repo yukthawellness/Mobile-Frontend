@@ -104,9 +104,9 @@ export function AIAssistantScreen({ navigation, route }: NavProps) {
   const programKey = String(route?.params?.programKey || "wellness");
   const [messages, setMessages] = useState<Array<{ role: "ai" | "user"; text: string; provider?: string; model?: string; reported?: boolean }>>([{ role: "ai", text: "Hi, I am Yuktha AI. Ask me about meals, exercise, sleep, symptoms, reports, or your current health score.", provider: "local", model: "welcome" }]);
   const [input, setInput] = useState("");
-  const send = async () => {
-    if (!input.trim()) return;
-    const question = input;
+  const send = async (preset?: string) => {
+    const question = (preset ?? input).trim();
+    if (!question) return;
     setMessages(v => [...v, { role: "user", text: question }]);
     setInput("");
     try {
@@ -116,6 +116,8 @@ export function AIAssistantScreen({ navigation, route }: NavProps) {
       setMessages(v => [...v, { role: "ai", text: localChat(question, programKey), provider: "local", model: "offline-fallback" }]);
     }
   };
+  const presetPrompt = typeof route?.params?.prompt === "string" ? route.params.prompt : "";
+  useEffect(() => { if (presetPrompt) void send(presetPrompt); }, [presetPrompt]);
   const report = (index: number) => {
     const item = messages[index];
     const userMessage = [...messages.slice(0, index)].reverse().find(message => message.role === "user")?.text;
@@ -141,7 +143,7 @@ export function AIAssistantScreen({ navigation, route }: NavProps) {
       }))
     ]);
   };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={s.content}><Back navigation={navigation} title="AI Assistant" /><FlatList data={messages} keyExtractor={(_, i) => String(i)} style={{ flex: 1 }} renderItem={({ item, index }) => <View><View style={[s.bubble, item.role === "user" && s.userBubble]}><Text style={s.white}>{item.text}</Text></View>{item.role === "ai" && item.model !== "welcome" ? <Pressable disabled={item.reported} onPress={() => report(index)}><Muted>{item.reported ? "Reported for review" : "Report this AI response"}</Muted></Pressable> : null}</View>} /><View style={s.inputRow}><Field value={input} onChangeText={setInput} placeholder="Ask Yuktha..." style={{ flex: 1 }} /><Pressable onPress={send} style={s.iconBtn}><Send color="white" size={18} /></Pressable></View></View></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={s.content}><Back navigation={navigation} title="AI Assistant" /><FlatList data={messages} keyExtractor={(_, i) => String(i)} style={{ flex: 1 }} renderItem={({ item, index }) => <View><View style={[s.bubble, item.role === "user" && s.userBubble]}><Text style={s.white}>{item.text}</Text></View>{item.role === "ai" && item.model !== "welcome" ? <Pressable disabled={item.reported} onPress={() => report(index)}><Muted>{item.reported ? "Reported for review" : "Report this AI response"}</Muted></Pressable> : null}</View>} /><View style={s.inputRow}><Field value={input} onChangeText={setInput} placeholder="Ask Yuktha..." style={{ flex: 1 }} /><Pressable onPress={() => send()} style={s.iconBtn}><Send color="white" size={18} /></Pressable></View></View></SafeAreaView></Screen>;
 }
 
 export function UtilityScreen({ navigation, route }: NavProps) {
