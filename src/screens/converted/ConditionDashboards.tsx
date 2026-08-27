@@ -6,6 +6,11 @@ import { Card, GlassCard, Muted, Screen } from "../../components";
 import { BarRow, RingGauge, StatTile } from "../../components/dataViz";
 import { colors } from "../../theme";
 import { Back, NavProps, ProgramIcon, styles as s } from "./screenShared";
+import {
+  BiomarkerSection, BodyCompositionSection, GlucoseSection, HealthScoreSection, HighestImpactSection,
+  InflammationSection, LifestyleSection, MedicationSection, MenstrualSection, ModelResult,
+  NutritionSection, RoadmapSection, TwinAISection
+} from "./dashboardSections";
 
 export type DashboardHeroProps = {
   navigation: any;
@@ -146,39 +151,60 @@ type DashboardData = {
   loading: boolean;
   health: any;
   guidance: any;
+  insight: any;
   adherence: any;
   reminders: any[];
   meals: any[];
   symptoms: any[];
   programs: any[];
+  assessments: any[];
+  reports: any[];
+  appointments: any[];
+  devices: any[];
+  model: ModelResult;
 };
+
+const EMPTY: Omit<DashboardData, "loading"> = { health: null, guidance: null, insight: null, adherence: null, reminders: [], meals: [], symptoms: [], programs: [], assessments: [], reports: [], appointments: [], devices: [], model: null };
 
 function useConditionDashboardData(programKey: string): DashboardData {
   const [loading, setLoading] = useState(true);
-  const [data, setData] = useState<Omit<DashboardData, "loading">>({ health: null, guidance: null, adherence: null, reminders: [], meals: [], symptoms: [], programs: [] });
+  const [data, setData] = useState<Omit<DashboardData, "loading">>(EMPTY);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    const q = encodeURIComponent(programKey);
     Promise.allSettled([
       api.get<any>("/devices/health/summary"),
       api.post<any>("/ai/personalized-guidance", { programKey }),
       api.get<any>("/tracking/reminders/adherence?days=7"),
       api.get<any[]>("/tracking/reminders"),
       api.get<any[]>("/tracking/meals"),
-      api.get<any[]>(`/tracking/symptoms?programKey=${encodeURIComponent(programKey)}`),
-      api.get<any[]>("/programs")
+      api.get<any[]>(`/tracking/symptoms?programKey=${q}`),
+      api.get<any[]>("/programs"),
+      api.get<any[]>("/ai/assessments"),
+      api.get<any[]>("/diagnostics/reports"),
+      api.get<any[]>("/telehealth/appointments"),
+      api.get<any>(`/ai/insight?programKey=${q}`),
+      api.get<any>(`/analysis/me/results/latest?programKey=${q}`),
+      api.get<any[]>("/devices")
     ]).then(results => {
       if (!active) return;
-      const [health, guidance, adherence, reminders, meals, symptoms, programs] = results;
+      const value = <T,>(index: number, fallback: T): T => results[index].status === "fulfilled" ? (results[index] as PromiseFulfilledResult<T>).value ?? fallback : fallback;
       setData({
-        health: health.status === "fulfilled" ? health.value : null,
-        guidance: guidance.status === "fulfilled" ? guidance.value : null,
-        adherence: adherence.status === "fulfilled" ? adherence.value : null,
-        reminders: reminders.status === "fulfilled" ? reminders.value : [],
-        meals: meals.status === "fulfilled" ? meals.value : [],
-        symptoms: symptoms.status === "fulfilled" ? symptoms.value : [],
-        programs: programs.status === "fulfilled" ? programs.value : []
+        health: value(0, null),
+        guidance: value(1, null),
+        adherence: value(2, null),
+        reminders: value(3, [] as any[]),
+        meals: value(4, [] as any[]),
+        symptoms: value(5, [] as any[]),
+        programs: value(6, [] as any[]),
+        assessments: value(7, [] as any[]),
+        reports: value(8, [] as any[]),
+        appointments: value(9, [] as any[]),
+        insight: value(10, null),
+        model: value<ModelResult>(11, null),
+        devices: value(12, [] as any[])
       });
       setLoading(false);
     });
@@ -186,6 +212,19 @@ function useConditionDashboardData(programKey: string): DashboardData {
   }, [programKey]);
 
   return { loading, ...data };
+}
+
+function assessmentScoresFor(assessments: any[], programKey: string): { label: string; score: number }[] {
+  const canonical = programKey === "metabolic" ? "metabolic_reset" : programKey;
+  const match = (assessments || []).find(row => row.programKey === programKey || row.programKey === canonical);
+  const scores = match?.result?.scores;
+  return Array.isArray(scores) ? scores.filter((item: any) => item && typeof item.label === "string" && Number.isFinite(item.score)) : [];
+}
+
+function milestonesFor(assessments: any[], programKey: string): { timeframe?: string; goal?: string }[] {
+  const canonical = programKey === "metabolic" ? "metabolic_reset" : programKey;
+  const match = (assessments || []).find(row => row.programKey === programKey || row.programKey === canonical);
+  return Array.isArray(match?.result?.milestones) ? match.result.milestones : [];
 }
 
 function heroPropsFrom(data: DashboardData, navigation: any, programKey: string): DashboardHeroProps {
@@ -241,93 +280,61 @@ function ProgramPlanLink({ navigation, programKey }: { navigation: any; programK
   return <Pressable accessibilityRole="button" onPress={() => navigation.push("ProgramDashboard", { programKey })}><Card><Text style={styles.sectionTitle}>Program plan & trackers</Text><Muted>Open your structured today plan, trackers, labs and milestones.</Muted></Card></Pressable>;
 }
 
-export function PCOSDashboardScreen({ navigation, route }: NavProps) {
-  const programKey = String(route?.params?.programKey || "pcos");
-  const data = useConditionDashboardData(programKey);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
-    <Back navigation={navigation} title={PROGRAM_TITLES[programKey] || "PCOS Reversal"} />
-    <PCOSDashboardHero {...heroPropsFrom(data, navigation, programKey)} hideCta />
-    <RemindersSection title="Today's hormonal rituals" reminders={data.reminders} navigation={navigation} />
-    <MealsSection meals={data.meals} />
-    <ProgramPlanLink navigation={navigation} programKey={programKey} />
-  </ScrollView></SafeAreaView></Screen>;
+const TONE_BY_PROGRAM: Record<string, string> = {
+  pcos: colors.primary, metabolic: colors.gold, metabolic_reset: colors.gold, diabetes: colors.crimson,
+  autoimmune: colors.sage, beauty: colors.gold, wellness: colors.primary
+};
+
+const RITUAL_TITLE: Record<string, string> = {
+  pcos: "Today's hormonal rituals", metabolic: "Today's metabolic rituals", metabolic_reset: "Today's metabolic rituals",
+  diabetes: "Medication & monitoring", autoimmune: "Recovery rituals", beauty: "Skincare & beauty rituals", wellness: "Daily rituals"
+};
+
+const HERO_COMPONENT: Record<string, React.ComponentType<DashboardHeroProps>> = HERO_BY_PROGRAM;
+
+function ConditionExtras({ programKey, tone, data }: { programKey: string; tone: string; data: DashboardData }) {
+  const metrics = data.health?.metrics || {};
+  if (programKey === "diabetes") return <GlucoseSection tone={tone} metrics={metrics} />;
+  if (programKey === "pcos") return <MenstrualSection tone={tone} symptoms={data.symptoms} />;
+  if (programKey === "metabolic" || programKey === "metabolic_reset") return <BodyCompositionSection tone={tone} metrics={metrics} devices={data.devices} />;
+  if (programKey === "autoimmune") return <InflammationSection tone={tone} reports={data.reports} symptoms={data.symptoms} />;
+  return null;
 }
 
-export function MetabolicDashboardScreen({ navigation, route }: NavProps) {
-  const programKey = String(route?.params?.programKey || "metabolic");
+function ConditionDashboardBody({ navigation, programKey }: { navigation: any; programKey: string }) {
   const data = useConditionDashboardData(programKey);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
-    <Back navigation={navigation} title={PROGRAM_TITLES[programKey] || "Metabolic Reset"} />
-    <MetabolicDashboardHero {...heroPropsFrom(data, navigation, programKey)} hideCta />
-    <RemindersSection title="Today's metabolic rituals" reminders={data.reminders} navigation={navigation} />
-    <MealsSection meals={data.meals} />
-    <ProgramPlanLink navigation={navigation} programKey={programKey} />
-  </ScrollView></SafeAreaView></Screen>;
-}
-
-export function DiabetesDashboardScreen({ navigation, route }: NavProps) {
-  const programKey = String(route?.params?.programKey || "diabetes");
-  const data = useConditionDashboardData(programKey);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
-    <Back navigation={navigation} title={PROGRAM_TITLES[programKey] || "Diabetes Care"} />
-    <DiabetesDashboardHero {...heroPropsFrom(data, navigation, programKey)} hideCta />
-    <RemindersSection title="Medication & monitoring" reminders={data.reminders} navigation={navigation} />
-    <MealsSection meals={data.meals} />
-    <ProgramPlanLink navigation={navigation} programKey={programKey} />
-  </ScrollView></SafeAreaView></Screen>;
-}
-
-export function AutoimmuneDashboardScreen({ navigation, route }: NavProps) {
-  const programKey = String(route?.params?.programKey || "autoimmune");
-  const data = useConditionDashboardData(programKey);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
-    <Back navigation={navigation} title={PROGRAM_TITLES[programKey] || "Autoimmune Support"} />
-    <AutoimmuneDashboardHero {...heroPropsFrom(data, navigation, programKey)} hideCta />
-    <RemindersSection title="Recovery rituals" reminders={data.reminders} navigation={navigation} />
-    <SymptomsSection symptoms={data.symptoms} />
-    <ProgramPlanLink navigation={navigation} programKey={programKey} />
-  </ScrollView></SafeAreaView></Screen>;
-}
-
-export function BeautyDashboardScreen({ navigation, route }: NavProps) {
-  const programKey = String(route?.params?.programKey || "beauty");
-  const data = useConditionDashboardData(programKey);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
-    <Back navigation={navigation} title={PROGRAM_TITLES[programKey] || "Beauty & Skin"} />
-    <BeautyDashboardHero {...heroPropsFrom(data, navigation, programKey)} hideCta />
-    <RemindersSection title="Skincare & beauty rituals" reminders={data.reminders} navigation={navigation} />
-    <MealsSection meals={data.meals} />
-    <ProgramPlanLink navigation={navigation} programKey={programKey} />
-  </ScrollView></SafeAreaView></Screen>;
-}
-
-export function WellnessDashboardScreen({ navigation, route }: NavProps) {
-  const programKey = String(route?.params?.programKey || "wellness");
-  const data = useConditionDashboardData(programKey);
+  const tone = TONE_BY_PROGRAM[programKey] || colors.primary;
+  const Hero = HERO_COMPONENT[programKey] || WellnessDashboardHero;
+  const adherencePct = data.adherence?.adherencePct ?? null;
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
     <Back navigation={navigation} title={PROGRAM_TITLES[programKey] || "Everyday Wellness"} />
-    <WellnessDashboardHero {...heroPropsFrom(data, navigation, programKey)} hideCta />
-    <RemindersSection title="Daily rituals" reminders={data.reminders} navigation={navigation} />
-    <ExploreProgramsSection programs={data.programs} programKey={programKey} navigation={navigation} />
+    <Hero {...heroPropsFrom(data, navigation, programKey)} hideCta />
+    <HealthScoreSection tone={tone} analysis={data.health?.analysis} assessmentScores={assessmentScoresFor(data.assessments, programKey)} model={data.model} />
+    <HighestImpactSection tone={tone} guidance={data.guidance} insight={data.insight} model={data.model} />
+    <ConditionExtras programKey={programKey} tone={tone} data={data} />
+    <BiomarkerSection tone={tone} reports={data.reports} />
+    <LifestyleSection tone={tone} analysis={data.health?.analysis} metrics={data.health?.metrics} adherencePct={adherencePct} />
+    <NutritionSection tone={tone} programKey={programKey} meals={data.meals} />
+    <RoadmapSection tone={tone} milestones={milestonesFor(data.assessments, programKey)} />
+    <MedicationSection tone={tone} reminders={data.reminders} navigation={navigation} />
+    <RemindersSection title={RITUAL_TITLE[programKey] || "Daily rituals"} reminders={data.reminders} navigation={navigation} />
+    {programKey === "wellness" ? <ExploreProgramsSection programs={data.programs} programKey={programKey} navigation={navigation} /> : null}
+    <TwinAISection tone={tone} programKey={programKey} model={data.model} />
     <ProgramPlanLink navigation={navigation} programKey={programKey} />
   </ScrollView></SafeAreaView></Screen>;
 }
-
-const SCREEN_BY_PROGRAM: Record<string, React.ComponentType<NavProps>> = {
-  pcos: PCOSDashboardScreen,
-  metabolic: MetabolicDashboardScreen,
-  metabolic_reset: MetabolicDashboardScreen,
-  diabetes: DiabetesDashboardScreen,
-  autoimmune: AutoimmuneDashboardScreen,
-  beauty: BeautyDashboardScreen,
-  wellness: WellnessDashboardScreen
-};
 
 export function ConditionDashboardScreen({ navigation, route }: NavProps) {
   const programKey = String(route?.params?.programKey || "wellness");
-  const DashboardScreenComponent = SCREEN_BY_PROGRAM[programKey] || WellnessDashboardScreen;
-  return <DashboardScreenComponent navigation={navigation} route={route} />;
+  return <ConditionDashboardBody navigation={navigation} programKey={programKey} />;
 }
+
+export const PCOSDashboardScreen = (props: NavProps) => <ConditionDashboardBody navigation={props.navigation} programKey={String(props.route?.params?.programKey || "pcos")} />;
+export const MetabolicDashboardScreen = (props: NavProps) => <ConditionDashboardBody navigation={props.navigation} programKey={String(props.route?.params?.programKey || "metabolic")} />;
+export const DiabetesDashboardScreen = (props: NavProps) => <ConditionDashboardBody navigation={props.navigation} programKey={String(props.route?.params?.programKey || "diabetes")} />;
+export const AutoimmuneDashboardScreen = (props: NavProps) => <ConditionDashboardBody navigation={props.navigation} programKey={String(props.route?.params?.programKey || "autoimmune")} />;
+export const BeautyDashboardScreen = (props: NavProps) => <ConditionDashboardBody navigation={props.navigation} programKey={String(props.route?.params?.programKey || "beauty")} />;
+export const WellnessDashboardScreen = (props: NavProps) => <ConditionDashboardBody navigation={props.navigation} programKey={String(props.route?.params?.programKey || "wellness")} />;
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", gap: 14 },
