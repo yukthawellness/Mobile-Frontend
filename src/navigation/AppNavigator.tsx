@@ -53,7 +53,8 @@ const transactionScreens = {
 };
 const deviceOnboardingScreens = {
   cgm: () => require("../screens/converted/DeviceOnboardingScreens").DeviceOnboardingCGMScreen,
-  scale: () => require("../screens/converted/DeviceOnboardingScreens").DeviceOnboardingScaleScreen
+  scale: () => require("../screens/converted/DeviceOnboardingScreens").DeviceOnboardingScaleScreen,
+  generic: () => require("../screens/converted/DeviceOnboardingScreens").DeviceOnboardingGenericScreen
 };
 const mediaAndSharingScreens = {
   nowPlaying: () => require("../screens/converted/MediaAndSharingScreens").NowPlayingScreen,
@@ -117,6 +118,7 @@ function AppStack() {
     <Stack.Screen name="PaymentConfirmation" getComponent={transactionScreens.paymentConfirmation} />
     <Stack.Screen name="DeviceOnboardingCGM" getComponent={deviceOnboardingScreens.cgm} />
     <Stack.Screen name="DeviceOnboardingScale" getComponent={deviceOnboardingScreens.scale} />
+    <Stack.Screen name="DeviceOnboardingGeneric" getComponent={deviceOnboardingScreens.generic} />
     <Stack.Screen name="NowPlaying" getComponent={mediaAndSharingScreens.nowPlaying} />
     <Stack.Screen name="PostConsult" getComponent={mediaAndSharingScreens.postConsult} />
     <Stack.Screen name="PartnerView" getComponent={mediaAndSharingScreens.partnerView} />

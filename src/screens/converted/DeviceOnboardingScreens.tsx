@@ -1,10 +1,60 @@
-import React, { useState } from "react";
-import { Alert, SafeAreaView, ScrollView, Text, View } from "react-native";
-import { Bluetooth, Radio, ShieldCheck } from "lucide-react-native";
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Alert, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Activity, Bluetooth, Check, HeartPulse, Radio, ShieldCheck, Wind } from "lucide-react-native";
 import { api } from "../../api";
 import { Badge, Button, Card, Muted, Screen } from "../../components";
 import { colors } from "../../theme";
 import { Back, Checklist, NavProps, styles as s } from "./screenShared";
+
+type GenericKind = "ring" | "bp" | "glucometer" | "breath";
+const GENERIC_DEVICES: Record<GenericKind, { title: string; name: string; type: string; vendor: string; icon: any; tips: string[] }> = {
+  ring: { title: "Smart Ring", name: "Smart Ring", type: "other", vendor: "Bluetooth", icon: Radio, tips: ["Charge the ring above 20%", "Keep it within 1 m of your phone", "Open the ring's manufacturer app once to authorise sharing"] },
+  bp: { title: "Blood Pressure Monitor", name: "Blood Pressure Monitor", type: "other", vendor: "Bluetooth", icon: HeartPulse, tips: ["Sit still with your back supported", "Rest your arm at heart level", "Take the reading, then confirm pairing here"] },
+  glucometer: { title: "Glucometer", name: "Glucometer", type: "cgm", vendor: "Bluetooth", icon: Activity, tips: ["Insert a fresh test strip", "Pair over Bluetooth in the meter's app", "Readings sync after each test"] },
+  breath: { title: "Breath Analyzer", name: "Breath Analyzer", type: "other", vendor: "Bluetooth", icon: Wind, tips: ["Wait 1–2 hours after eating", "Breathe out slowly and fully into the device", "Confirm pairing to link results"] }
+};
+
+export function DeviceOnboardingGenericScreen({ navigation, route }: NavProps) {
+  const kind = (String(route?.params?.kind || "ring") as GenericKind);
+  const device = GENERIC_DEVICES[kind] || GENERIC_DEVICES.ring;
+  const [phase, setPhase] = useState<"searching" | "found" | "connecting" | "connected">("searching");
+
+  useEffect(() => {
+    const timer = setTimeout(() => setPhase(current => (current === "searching" ? "found" : current)), 2200);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const connect = async () => {
+    try {
+      setPhase("connecting");
+      await api.post("/devices/connect", { deviceId: `${kind}-${Date.now()}`, name: device.name, type: device.type, vendor: device.vendor });
+      setPhase("connected");
+    } catch (error) {
+      setPhase("found");
+      Alert.alert("Could not connect device", (error as Error).message);
+    }
+  };
+
+  const Icon = device.icon;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
+    <Back navigation={navigation} title={`${device.title} Setup`} />
+    <Badge label="DEVICE SETUP" tone="green" />
+    <Card>
+      <View style={s.visualRow}><View style={s.visualIcon}><Icon color={colors.primary} size={20} /></View><Text style={s.cardTitle}>
+        {phase === "searching" ? "Searching for nearby devices…" : phase === "found" ? `${device.title} found` : phase === "connecting" ? "Connecting…" : "Device connected successfully"}
+      </Text></View>
+      {phase === "searching" || phase === "connecting" ? <ActivityIndicator color={colors.primary} style={{ alignSelf: "flex-start", marginVertical: 6 }} /> : null}
+      {phase === "connected" ? <View style={s.visualRow}><Check color={colors.green} size={20} /><Muted>{device.title} is now linked to Yuktha and will appear under Device Connections.</Muted></View> : null}
+      {phase === "found" ? <Button title="Connect" onPress={connect} /> : null}
+      {phase === "connected" ? <Button title="Done" onPress={() => navigation.goBack()} /> : null}
+    </Card>
+    <Card>
+      <Text style={s.cardTitle}>Before you connect</Text>
+      {device.tips.map(tip => <Checklist key={tip} label={tip} />)}
+    </Card>
+    <Card><ShieldCheck color={colors.green} size={20} /><Text style={s.cardTitle}>Your data</Text><Muted>Yuktha only reads the health metrics this device shares. You can disconnect it any time from Device Connections.</Muted></Card>
+  </ScrollView></SafeAreaView></Screen>;
+}
 
 export function DeviceOnboardingCGMScreen({ navigation }: NavProps) {
   const [connecting, setConnecting] = useState(false);

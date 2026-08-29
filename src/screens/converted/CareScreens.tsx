@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -530,7 +530,7 @@ export function DevicePairingScreen({ navigation }: NavProps) {
   const [connected, setConnected] = useState<string[]>([]);
   useEffect(() => { api.post<any[]>("/devices/scan", {}).then(setDevices).catch(error => Alert.alert("Device scan unavailable", (error as Error).message)); }, []);
   const connect = async (d: any) => { try { await api.post("/devices/connect", d); setConnected(v => [...new Set([...v, d.deviceId])]); } catch (error) { Alert.alert("Could not connect device", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Device Pairing" /><Text style={s.cardTitle}>Guided setup</Text><RowButton icon={Radio} title="Set up a CGM sensor" subtitle="Abbott Libre 3 or Dexcom G7" onPress={() => navigation.navigate("DeviceOnboardingCGM")} /><RowButton icon={Bluetooth} title="Set up a smart scale" subtitle="Bluetooth body-composition scale" onPress={() => navigation.navigate("DeviceOnboardingScale")} /><Card><Watch color={colors.green} /><Text style={s.cardTitle}>{devices.length ? "Devices found" : "Use your health platform"}</Text><Muted>{devices.length ? "Select a supported device to pair." : "Pair wearables in Apple Health or Health Connect, then use Connect HealthKit / Health Connect on the previous screen. Yuktha does not simulate nearby devices."}</Muted></Card>{devices.map(d => <RowButton key={d.deviceId} icon={connected.includes(d.deviceId) ? Check : Watch} title={d.name} subtitle={connected.includes(d.deviceId) ? "Connected" : `Signal: ${d.signal || "Available"}`} onPress={() => connect(d)} />)}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Device Pairing" /><Text style={s.cardTitle}>Guided setup</Text><RowButton icon={Radio} title="Set up a CGM sensor" subtitle="Abbott Libre 3 or Dexcom G7" onPress={() => navigation.navigate("DeviceOnboardingCGM")} /><RowButton icon={Bluetooth} title="Set up a smart scale" subtitle="Bluetooth body-composition scale" onPress={() => navigation.navigate("DeviceOnboardingScale")} /><RowButton icon={Radio} title="Set up a smart ring" subtitle="Sleep, HRV and recovery" onPress={() => navigation.navigate("DeviceOnboardingGeneric", { kind: "ring" })} /><RowButton icon={Activity} title="Set up a blood pressure monitor" subtitle="Bluetooth cuff" onPress={() => navigation.navigate("DeviceOnboardingGeneric", { kind: "bp" })} /><RowButton icon={AlertCircle} title="Set up a glucometer" subtitle="Fingerstick blood glucose meter" onPress={() => navigation.navigate("DeviceOnboardingGeneric", { kind: "glucometer" })} /><RowButton icon={Utensils} title="Set up a breath analyzer" subtitle="Metabolic / gut breath testing" onPress={() => navigation.navigate("DeviceOnboardingGeneric", { kind: "breath" })} /><Card><Watch color={colors.green} /><Text style={s.cardTitle}>{devices.length ? "Devices found" : "Use your health platform"}</Text><Muted>{devices.length ? "Select a supported device to pair." : "Pair wearables in Apple Health or Health Connect, then use Connect HealthKit / Health Connect on the previous screen. Yuktha does not simulate nearby devices."}</Muted></Card>{devices.map(d => <RowButton key={d.deviceId} icon={connected.includes(d.deviceId) ? Check : Watch} title={d.name} subtitle={connected.includes(d.deviceId) ? "Connected" : `Signal: ${d.signal || "Available"}`} onPress={() => connect(d)} />)}</ScrollView></SafeAreaView></Screen>;
 }
 
 const profileStyles = StyleSheet.create({
@@ -547,6 +547,7 @@ const profileStyles = StyleSheet.create({
   pillWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   groupLabel: { color: colors.faint, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: .6, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
   groupRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
+  programRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: "rgba(255,255,255,0.5)" },
   groupRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
   iconWell: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(100,180,170,0.14)", alignItems: "center", justifyContent: "center" },
   rowLabel: { flex: 1, color: colors.text, fontSize: 14, fontWeight: "700" },
@@ -581,11 +582,22 @@ export function ProfileNativeScreen({ navigation }: NavProps) {
   const go = (type: string) => type === "reminders" ? navigation.navigate("Track") : type === "notifications" ? navigation.navigate("Notifications") : navigation.push("Utility", { type });
 
   const [consultationsCount, setConsultationsCount] = useState(0);
-  const [activePlansCount, setActivePlansCount] = useState(0);
+  const [subscriptions, setSubscriptions] = useState<any[]>([]);
+  const [devices, setDevices] = useState<any[]>([]);
+  const [programs, setPrograms] = useState<any[]>([]);
   useEffect(() => {
     api.get<any[]>("/telehealth/appointments").then(items => setConsultationsCount(items.length)).catch(() => setConsultationsCount(0));
-    api.get<any[]>("/subscriptions").then(items => setActivePlansCount(items.filter(item => item.status === "active").length)).catch(() => setActivePlansCount(0));
+    api.get<any[]>("/subscriptions").then(items => setSubscriptions(Array.isArray(items) ? items : [])).catch(() => setSubscriptions([]));
+    api.get<any[]>("/devices").then(items => setDevices(Array.isArray(items) ? items : [])).catch(() => setDevices([]));
+    api.get<any[]>("/programs").then(items => setPrograms(Array.isArray(items) ? items : [])).catch(() => setPrograms([]));
   }, []);
+  const activeSubs = subscriptions.filter(item => item.status === "active" && (!item.currentPeriodEnd || new Date(item.currentPeriodEnd) > new Date()));
+  const activePlansCount = activeSubs.length;
+  const programName = (key: string) => programs.find(program => program.key === key)?.name || key;
+  const daysLeft = (end?: string) => end ? Math.max(0, Math.round((new Date(end).getTime() - Date.now()) / 86400000)) : null;
+  const connectedDevices = devices.filter(device => device.status === "connected");
+  const shareApp = () => Share.share({ message: "I'm using Yuktha for my health journey — assessments, AI insights and expert guidance. https://yuktha.app" }).catch(() => undefined);
+  const rateApp = () => Linking.openURL(Platform.OS === "ios" ? "https://apps.apple.com/app/yuktha" : "https://play.google.com/store/apps/details?id=app.yuktha").catch(() => undefined);
 
   const notifPrefs = (user as any)?.notificationPrefs || {};
   const [prefs, setPrefs] = useState({ medicationReminders: notifPrefs.medicationReminders !== false, appointmentAlerts: notifPrefs.appointmentAlerts !== false, healthInsights: notifPrefs.healthInsights !== false });
@@ -662,10 +674,52 @@ export function ProfileNativeScreen({ navigation }: NavProps) {
       <Text style={profileStyles.groupLabel}>Your Journey</Text>
       <View style={profileStyles.journeyGrid}>
         <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{consultationsCount}</Text><Text style={profileStyles.demoLabel}>Consultations</Text></View>
-        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{activePlansCount}</Text><Text style={profileStyles.demoLabel}>Active Plans</Text></View>
+        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{activePlansCount}</Text><Text style={profileStyles.demoLabel}>Bundles</Text></View>
         <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{monthsAsMember ?? 0}</Text><Text style={profileStyles.demoLabel}>Months</Text></View>
       </View>
     </GlassCard>
+
+    <GlassCard contentStyle={{ padding: 0 }}>
+      <Text style={profileStyles.groupLabel}>My Programs</Text>
+      {conditions.length || activeSubs.length ? <View style={{ paddingHorizontal: 16, paddingBottom: 14, gap: 10 }}>
+        {(activeSubs.length ? activeSubs.map(sub => sub.programKey) : ["wellness"]).filter((key, index, all) => key && all.indexOf(key) === index).map(key => <Pressable key={key} accessibilityRole="button" onPress={() => navigation.push("ConditionDashboard", { programKey: key })} style={({ pressed }) => [profileStyles.programRow, pressed && { opacity: .7 }]}>
+          <View style={{ flex: 1 }}>
+            <Text style={profileStyles.rowLabel}>{programName(key)}</Text>
+            <Text style={profileStyles.rowSub}>Open dashboard</Text>
+          </View>
+          <Text style={profileStyles.chev}>{">"}</Text>
+        </Pressable>)}
+      </View> : <Text style={[profileStyles.rowSub, { paddingHorizontal: 16, paddingBottom: 14 }]}>Take an assessment to activate a program.</Text>}
+    </GlassCard>
+
+    {activeSubs.length ? <GlassCard contentStyle={{ padding: 0 }}>
+      <Text style={profileStyles.groupLabel}>Product Bundle</Text>
+      {activeSubs.map(sub => <Pressable key={sub._id} accessibilityRole="button" onPress={() => go("subscriptions")} style={({ pressed }) => [profileStyles.groupRow, pressed && { opacity: .7 }]}>
+        <View style={profileStyles.iconWell}><CreditCard color={colors.primary} size={18} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={profileStyles.rowLabel}>{sub.planLabel || programName(sub.programKey)}</Text>
+          <Text style={profileStyles.rowSub}>{daysLeft(sub.currentPeriodEnd) != null ? `${daysLeft(sub.currentPeriodEnd)} days remaining` : "Active"}{sub.consultationCredits ? ` · ${sub.consultationCredits.nutritionist ?? 0} nutritionist / ${sub.consultationCredits.doctor ?? 0} doctor credits` : ""}</Text>
+        </View>
+        <Text style={profileStyles.chev}>{">"}</Text>
+      </Pressable>)}
+    </GlassCard> : null}
+
+    {connectedDevices.length ? <GlassCard contentStyle={{ padding: 0 }}>
+      <Text style={profileStyles.groupLabel}>Connected Devices</Text>
+      {connectedDevices.slice(0, 4).map(device => <View key={device._id || device.deviceId} style={[profileStyles.groupRow, profileStyles.groupRowBorder]}>
+        <View style={profileStyles.iconWell}><Watch color={colors.primary} size={18} /></View>
+        <View style={{ flex: 1 }}>
+          <Text style={profileStyles.rowLabel}>{device.name || device.vendor}</Text>
+          <Text style={profileStyles.rowSub}>{device.vendor}{device.lastSyncedAt ? ` · synced ${new Date(device.lastSyncedAt).toLocaleDateString()}` : ""}</Text>
+        </View>
+        <Badge label="CONNECTED" tone="green" />
+      </View>)}
+      <Pressable accessibilityRole="button" onPress={() => go("devices")} style={({ pressed }) => [profileStyles.groupRow, pressed && { opacity: .7 }]}>
+        <View style={profileStyles.iconWell}><Bluetooth color={colors.primary} size={18} /></View>
+        <Text style={profileStyles.rowLabel}>Manage devices</Text>
+        <Text style={profileStyles.chev}>{">"}</Text>
+      </Pressable>
+    </GlassCard> : null}
 
     {groups.map(group => <GlassCard key={group.title} contentStyle={{ padding: 0 }}>
       <Text style={profileStyles.groupLabel}>{group.title}</Text>
@@ -686,6 +740,19 @@ export function ProfileNativeScreen({ navigation }: NavProps) {
         <View style={{ flex: 1 }}><Text style={profileStyles.rowLabel}>Push Notifications</Text><Text style={profileStyles.rowSub}>{pushStatus}</Text></View>
         <Text style={profileStyles.enableLink}>Enable</Text>
       </Pressable>
+    </GlassCard>
+
+    <GlassCard contentStyle={{ padding: 0 }}>
+      <Text style={profileStyles.groupLabel}>About Yuktha</Text>
+      {([
+        { label: "Rate the App", icon: TrendingUp, onPress: rateApp },
+        { label: "Share with Friends", icon: Share2, onPress: shareApp },
+        { label: "Privacy Policy & Terms", icon: FileText, onPress: () => go("policies") }
+      ]).map((row, index) => <Pressable key={row.label} accessibilityRole="button" accessibilityLabel={row.label} onPress={row.onPress} style={({ pressed }) => [profileStyles.groupRow, index < 2 && profileStyles.groupRowBorder, pressed && { opacity: .7 }]}>
+        <View style={profileStyles.iconWell}><row.icon color={colors.primary} size={18} /></View>
+        <Text style={profileStyles.rowLabel}>{row.label}</Text>
+        <Text style={profileStyles.chev}>{">"}</Text>
+      </Pressable>)}
     </GlassCard>
 
     <Pressable accessibilityRole="button" accessibilityLabel="Log out" onPress={logout} style={({ pressed }) => [profileStyles.logoutBtn, pressed && { opacity: .7 }]}><Text style={profileStyles.logoutText}>Log Out</Text></Pressable>
