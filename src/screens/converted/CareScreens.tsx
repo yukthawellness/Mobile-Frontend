@@ -61,7 +61,7 @@ export function TestsScreen({ navigation }: NavProps) {
 
     <RowButton icon={FileText} title="Upload your reports" subtitle="Scan or add a PDF / image — AI interprets it on your dashboard" onPress={() => navigation.navigate("Reports")} />
 
-    <Card style={{ gap: 4 }}>
+    <Card contentStyle={{ gap: 4 }}>
       <Text style={s.cardTitle}>Which tests should I take?</Text>
       {TEST_GUIDANCE.map(row => <Pressable key={row.panel} onPress={() => { const match = items.find(item => item.name === row.panel); if (match) navigation.push("HealthTestDetail", { item: match }); }} style={testStyles.guideRow}>
         <Text style={testStyles.guideCondition}>{row.condition}</Text>
@@ -71,7 +71,7 @@ export function TestsScreen({ navigation }: NavProps) {
 
     {insight?.recommendation ? <Card><View style={s.visualRow}><View style={s.visualIcon}><TrendingUp color={colors.primary} size={20} /></View><Badge label="LATEST AI INSIGHT" tone="purple" /></View><Muted>{insight.recommendation}</Muted></Card> : null}
 
-    <Card style={{ gap: 6 }}>
+    <Card contentStyle={{ gap: 6 }}>
       <Text style={s.cardTitle}>My uploaded reports</Text>
       {reports.length ? reports.slice(0, 6).map(report => <Pressable key={report._id} onPress={() => navigation.push("Utility", { type: "report-detail", report })} style={testStyles.guideRow}>
         <View style={s.visualRow}><Text style={testStyles.guideCondition}>{report.testId?.name || "Health report"}</Text><Badge label={(report.status || "processing").toUpperCase()} tone={report.status === "ready" ? "green" : "amber"} /></View>
@@ -547,9 +547,9 @@ const profileStyles = StyleSheet.create({
   pillWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   groupLabel: { color: colors.faint, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: .6, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
   groupRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
-  programRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: "rgba(255,255,255,0.5)" },
+  programRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.wash },
   groupRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
-  iconWell: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(100,180,170,0.14)", alignItems: "center", justifyContent: "center" },
+  iconWell: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(240,90,79,0.10)", alignItems: "center", justifyContent: "center" },
   rowLabel: { flex: 1, color: colors.text, fontSize: 14, fontWeight: "700" },
   rowSub: { color: colors.faint, fontSize: 11, marginTop: 2 },
   chev: { color: colors.faint, fontSize: 20 },
@@ -558,7 +558,7 @@ const profileStyles = StyleSheet.create({
   journeyValue: { color: colors.text, fontSize: 22, fontWeight: "900" },
   toggleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 16, paddingVertical: 12 },
   enableLink: { color: colors.primary, fontSize: 13, fontWeight: "800" },
-  logoutBtn: { minHeight: 52, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: "rgba(255,255,255,0.6)", alignItems: "center", justifyContent: "center" },
+  logoutBtn: { minHeight: 52, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   logoutText: { color: colors.muted, fontSize: 15, fontWeight: "800" },
   footer: { textAlign: "center", color: colors.faint, fontSize: 11, paddingBottom: 4 }
 });

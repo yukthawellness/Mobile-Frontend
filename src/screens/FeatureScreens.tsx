@@ -317,7 +317,7 @@ const s = StyleSheet.create({
   list: { padding: spacing.lg, gap: 12, paddingBottom: 100 },
   status: { color: colors.green, fontWeight: "700", marginTop: 12 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  pill: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 16, backgroundColor: "rgba(234,246,243,.85)", borderWidth: 1, borderColor: "rgba(100,180,170,.30)" },
+  pill: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 16, backgroundColor: colors.wash, borderWidth: 1, borderColor: colors.border },
   pillActive: { backgroundColor: "rgba(155,35,53,.09)", borderColor: colors.primary },
   pillText: { color: colors.muted, fontWeight: "700" },
   pillTextActive: { color: colors.primary },
@@ -327,7 +327,7 @@ const s = StyleSheet.create({
   ,optionDescription: { color: colors.muted, fontSize: 12, marginTop: 2 }
   ,subLabel: { color: colors.text, fontWeight: "800", fontSize: 14, marginTop: 8 }
   ,statsRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }
-  ,statChip: { color: colors.muted, fontSize: 12, fontWeight: "700", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: "rgba(234,246,243,.85)", overflow: "hidden" }
+  ,statChip: { color: colors.muted, fontSize: 12, fontWeight: "700", paddingHorizontal: 10, paddingVertical: 6, borderRadius: 12, backgroundColor: colors.wash, overflow: "hidden" }
   ,stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 20, paddingVertical: 12 }
   ,stepperBtn: { width: 48, height: 48, borderRadius: 24, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" }
   ,stepperValueWrap: { alignItems: "center", minWidth: 96 }

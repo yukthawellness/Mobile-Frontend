@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   barValue: { color: colors.muted, fontSize: 12, fontWeight: "700" },
   barTrack: { height: 8, borderRadius: 4, backgroundColor: colors.divider, overflow: "hidden" },
   barFill: { height: 8, borderRadius: 4 },
-  tile: { width: "48%", minHeight: 84, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 6 },
+  tile: { flexGrow: 1, flexBasis: "44%", minHeight: 84, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 6 },
   tileLabel: { color: colors.faint, fontSize: 11, textTransform: "uppercase", letterSpacing: .5 },
   tileValue: { fontSize: 20, fontWeight: "900" },
   macroTrack: { height: 12, borderRadius: 6, backgroundColor: colors.divider, overflow: "hidden", flexDirection: "row" },

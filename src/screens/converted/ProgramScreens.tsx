@@ -264,7 +264,7 @@ function AssessmentField({ question, value, onChange, onUpload, uploading, repor
   const selected = Array.isArray(value) ? value : value ? [value] : [];
   return <View style={{ gap: 16 }}><View><Text selectable style={s.big}>{question.label}</Text>{question.optional ? <Muted>Optional</Muted> : null}</View>{question.type === "number" || question.type === "text" ? <GlassCard><View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}><Field value={typeof value === "string" ? value : ""} onChangeText={onChange} keyboardType={question.type === "number" ? "decimal-pad" : "default"} placeholder={question.unit ? `Enter ${question.unit}` : "Enter your answer"} style={{ flex: 1, fontSize: 20 }} />{question.unit ? <Text selectable style={{ color: accent, fontSize: 16, fontWeight: "900" }}>{question.unit}</Text> : null}</View></GlassCard> : <View style={{ gap: 10 }}>{question.options?.map(option => {
     const active = selected.includes(option);
-    return <Pressable accessibilityRole={question.type === "multi" ? "checkbox" : "radio"} accessibilityState={{ checked: active }} key={option} onPress={() => onChange(option)} style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, padding: 15, borderRadius: 17, borderCurve: "continuous", borderWidth: active ? 2 : 1.5, borderColor: active ? accent : colors.border, backgroundColor: active ? `${accent}14` : "rgba(255,255,255,0.82)", opacity: pressed ? 0.76 : 1 })}><View style={{ width: 24, height: 24, borderRadius: question.type === "multi" ? 7 : 12, borderWidth: 1.5, borderColor: active ? accent : colors.faint, backgroundColor: active ? accent : "transparent", alignItems: "center", justifyContent: "center" }}>{active ? <Check color="white" size={15} /> : null}</View><Text selectable style={{ flex: 1, color: colors.text, fontSize: 16, fontWeight: "700" }}>{option}</Text></Pressable>;
+    return <Pressable accessibilityRole={question.type === "multi" ? "checkbox" : "radio"} accessibilityState={{ checked: active }} key={option} onPress={() => onChange(option)} style={({ pressed }) => ({ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, padding: 15, borderRadius: 17, borderCurve: "continuous", borderWidth: active ? 2 : 1.5, borderColor: active ? accent : colors.border, backgroundColor: active ? `${accent}14` : colors.card, opacity: pressed ? 0.76 : 1 })}><View style={{ width: 24, height: 24, borderRadius: question.type === "multi" ? 7 : 12, borderWidth: 1.5, borderColor: active ? accent : colors.faint, backgroundColor: active ? accent : "transparent", alignItems: "center", justifyContent: "center" }}>{active ? <Check color="white" size={15} /> : null}</View><Text selectable style={{ flex: 1, color: colors.text, fontSize: 16, fontWeight: "700" }}>{option}</Text></Pressable>;
   })}</View>}{question.maxSelections ? <Text selectable style={{ color: selected.length === question.maxSelections ? accent : colors.muted, fontWeight: "800", fontVariant: ["tabular-nums"] }}>{selected.length}/{question.maxSelections} selected</Text> : question.type === "multi" ? <Muted>Select all that apply</Muted> : null}</View>;
 }
 
@@ -296,11 +296,11 @@ function PlanComparison({ plans }: { plans: any[] }) {
   ];
   return <Card>
     <Text style={s.cardTitle}>Compare bundles</Text>
-    <View style={{ flexDirection: "row", borderBottomWidth: 1, borderColor: colors.divider, paddingBottom: 6 }}>
-      <Text style={[planTableStyles.cell, planTableStyles.rowLabel]}>{""}</Text>
-      {cols.map(p => <Text key={p._id || p.label} style={[planTableStyles.cell, planTableStyles.head, (p.isMostPopular || p.isBestValue) && { color: colors.primary }]}>{p.durationMonths} mo</Text>)}
+    <View style={[planTableStyles.row, { borderTopWidth: 0, paddingBottom: 8 }]}>
+      <Text style={[planTableStyles.cell, planTableStyles.rowLabel, planTableStyles.head]}>Bundle</Text>
+      {cols.map(p => <Text key={p._id || p.label} style={[planTableStyles.cell, planTableStyles.head, (p.isMostPopular || p.isBestValue) ? { color: colors.primary } : null]}>{p.durationMonths} mo</Text>)}
     </View>
-    {rows.map(([label, get]) => <View key={label} style={{ flexDirection: "row", paddingVertical: 7, borderBottomWidth: 1, borderColor: colors.divider }}>
+    {rows.map(([label, get]) => <View key={label} style={planTableStyles.row}>
       <Text style={[planTableStyles.cell, planTableStyles.rowLabel]}>{label}</Text>
       {cols.map(p => <Text key={(p._id || p.label) + label} style={planTableStyles.cell}>{get(p)}</Text>)}
     </View>)}
@@ -309,9 +309,10 @@ function PlanComparison({ plans }: { plans: any[] }) {
 }
 
 const planTableStyles = StyleSheet.create({
+  row: { flexDirection: "row", alignItems: "center", paddingVertical: 9, borderTopWidth: 1, borderColor: colors.divider },
   cell: { flex: 1, textAlign: "center", color: colors.text, fontSize: 12, fontWeight: "600" },
-  rowLabel: { flex: 1.4, textAlign: "left", color: colors.muted, fontWeight: "700" },
-  head: { fontWeight: "900", fontSize: 13 }
+  rowLabel: { flex: 1.5, textAlign: "left", color: colors.muted, fontWeight: "700" },
+  head: { fontWeight: "900", fontSize: 13, color: colors.text }
 });
 
 export function PlansScreen({ navigation, route }: NavProps) {

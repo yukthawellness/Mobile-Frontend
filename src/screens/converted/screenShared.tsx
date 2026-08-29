@@ -76,13 +76,13 @@ export const styles = StyleSheet.create({
   backRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
   navTitle: { flex: 1, color: colors.text, fontSize: 18, fontWeight: "900", textAlign: "center", paddingHorizontal: 8 },
   headerSpacer: { width: 42, height: 42 },
-  iconBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(234,246,243,.85)", alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
+  iconBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.wash, alignItems: "center", justifyContent: "center", borderWidth: 1, borderColor: colors.border },
   check: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
   checkDot: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
   bubble: { alignSelf: "flex-start", maxWidth: "86%", padding: 12, borderRadius: 16, backgroundColor: colors.card, marginVertical: 5, borderWidth: 1, borderColor: colors.border },
   userBubble: { alignSelf: "flex-end", backgroundColor: "rgba(155,35,53,0.09)", borderColor: colors.primary },
   inputRow: { flexDirection: "row", gap: 10, alignItems: "center" }
   ,visualRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 }
-  ,visualIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(100,180,170,0.14)", alignItems: "center", justifyContent: "center" }
+  ,visualIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(240,90,79,0.10)", alignItems: "center", justifyContent: "center" }
   ,programIconBadge: { alignItems: "center", justifyContent: "center", borderWidth: 1 }
 });

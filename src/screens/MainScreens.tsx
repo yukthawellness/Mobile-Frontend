@@ -241,7 +241,7 @@ const s = StyleSheet.create({
   ring: { width: 78, height: 78, borderRadius: 39, borderWidth: 8, borderColor: colors.primary, alignItems: "center", justifyContent: "center" },
   ringText: { color: colors.text, fontSize: 23, fontWeight: "800" },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  stat: { width: "48%" },
+  stat: { flexGrow: 1, flexBasis: "44%" },
   statValue: { color: colors.text, fontSize: 23, fontWeight: "800", marginTop: 6 },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: "700", marginBottom: 6 },
   progress: { height: 6, backgroundColor: colors.divider, borderRadius: 4, marginVertical: 14 },
@@ -250,7 +250,7 @@ const s = StyleSheet.create({
   add: { color: colors.primary, fontWeight: "900", marginTop: 8 },
   quickGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   quickGridPadded: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingHorizontal: spacing.lg },
-  quick: { width: "48%", minHeight: 70, padding: 14, gap: 8, borderRadius: 18, borderWidth: 1, borderColor: "rgba(255,255,255,.94)", backgroundColor: "rgba(255,255,255,.58)", alignItems: "center", justifyContent: "center" },
+  quick: { flexGrow: 1, flexBasis: "44%", minHeight: 70, padding: 14, gap: 8, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   quickText: { color: colors.text, fontWeight: "800", textAlign: "center" }
   ,iconTitle: { flexDirection: "row", alignItems: "center", gap: 9, marginBottom: 4 }
   ,guidanceTitle: { color: colors.primary, fontWeight: "800", marginTop: 10, marginBottom: 3 }

@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   eyebrow: { fontSize: 11, fontWeight: "900", letterSpacing: 0.6, marginBottom: 2 },
   title: { color: colors.text, fontSize: 21, fontWeight: "900", marginBottom: 4 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tip: { backgroundColor: "rgba(255,255,255,0.55)" },
+  tip: { backgroundColor: colors.wash },
   cta: { minHeight: 46, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   ctaText: { color: "white", fontWeight: "800", fontSize: 14 },
   sectionTitle: { color: colors.text, fontSize: 16, fontWeight: "800", marginBottom: 8 },

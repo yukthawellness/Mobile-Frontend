@@ -1,10 +1,10 @@
 export const colors = {
-  bg: "#F2FAFA",
-  bgDeep: "#EAF6F3",
+  bg: "#FFFFFF",
+  bgDeep: "#FFFFFF",
   wine: "#FFFFFF",
-  card: "rgba(255,255,255,0.78)",
-  border: "rgba(100,180,170,0.22)",
-  divider: "rgba(100,180,170,0.20)",
+  card: "#FFFFFF",
+  border: "rgba(20,25,30,0.12)",
+  divider: "rgba(20,25,30,0.09)",
   text: "#1A2828",
   muted: "rgba(26,40,40,0.62)",
   faint: "rgba(26,40,40,0.40)",
@@ -17,7 +17,9 @@ export const colors = {
   sage: "#75C69A",
   purple: "#E6A52E",
   disabledText: "rgba(26,40,40,0.40)",
-  disabledBg: "rgba(234,246,243,0.70)"
+  disabledBg: "#F1F1F2",
+  // Soft neutral fill for icon chips / pills on the white UI.
+  wash: "#F4F4F5"
 };
 export const spacing = { xs: 6, sm: 10, md: 16, lg: 24, xl: 32 };
 export const radius = { sm: 12, md: 16, lg: 24 };

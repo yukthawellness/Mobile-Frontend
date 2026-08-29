@@ -23,7 +23,7 @@ export function SectionCard({ icon: Icon, tone, title, hint, children }: {
   hint?: string;
   children: React.ReactNode;
 }) {
-  return <Card style={{ gap: 10 }}>
+  return <Card contentStyle={{ gap: 10 }}>
     <View style={styles.head}>
       <View style={[styles.headIcon, { backgroundColor: `${tone}1F` }]}><Icon color={tone} size={18} /></View>
       <Text style={styles.headTitle}>{title}</Text>
@@ -244,16 +244,16 @@ const styles = StyleSheet.create({
   scoreRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  listRow: { paddingVertical: 7, borderTopWidth: 1, borderTopColor: colors.divider, gap: 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  listRow: { gap: 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   listText: { color: colors.text, fontSize: 13, fontWeight: "600", flexShrink: 1 },
   bullet: { width: 6, height: 6, borderRadius: 3, marginRight: 8 },
-  link: { fontWeight: "800", marginTop: 8, fontSize: 13 },
-  markerRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.divider },
+  link: { fontWeight: "800", marginTop: 4, fontSize: 13 },
+  markerRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.divider },
   markerName: { color: colors.text, fontSize: 13, fontWeight: "700" },
   markerValueWrap: { alignItems: "flex-end" },
   markerValue: { fontSize: 14, fontWeight: "900" },
   markerFlag: { fontSize: 11, fontWeight: "700", textTransform: "uppercase" },
-  milestone: { flexDirection: "row", gap: 10, paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.divider },
+  milestone: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   milestoneDot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, marginTop: 3 },
   milestoneTime: { fontSize: 11, fontWeight: "900", letterSpacing: 0.5, marginBottom: 2 }
 });
