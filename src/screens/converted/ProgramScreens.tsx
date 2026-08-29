@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { Activity, Bot, Check, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, CreditCard, Edit3, FileUp, FlaskConical, Info, LayoutDashboard, Save, ShieldCheck, Target, Trash2, TriangleAlert, TrendingUp } from "lucide-react-native";
@@ -60,9 +60,14 @@ export function ProgramLandingScreen({ navigation, route }: NavProps) {
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}>
     <Back navigation={navigation} title={copy.title} />
     <GlassCard contentStyle={{ gap: 9 }}><ProgramIcon icon={copy.icon} tone={copy.tone} size={54} /><Badge label="PERSONALISED PROGRAM" /><Text selectable style={s.big}>{copy.title}</Text><Muted>{copy.focus}</Muted></GlassCard>
-    <Card><Text selectable style={s.cardTitle}>What this journey supports</Text>{copy.trackers.slice(0, 3).map(item => <Checklist key={item} label={item} />)}<Muted>{copy.safety}</Muted></Card>
+    <Card><Text selectable style={s.cardTitle}>Key focus areas</Text>{copy.trackers.map(item => <Checklist key={item} label={item} />)}<Muted>{copy.safety}</Muted></Card>
+    <Card><Text selectable style={s.cardTitle}>How it works</Text>
+      {[["1. Assess", "A condition-specific questionnaire and optional blood-report upload build your baseline."], ["2. Get your plan", "A health score, focus areas and a personalised nutrition + lifestyle plan."], ["3. Track & adjust", "Log meals, symptoms and rituals; your dashboard and guidance adapt each week."]].map(([title, body]) => <View key={title} style={{ paddingVertical: 8, borderTopWidth: 1, borderColor: colors.divider }}><Text selectable style={s.white}>{title}</Text><Muted>{body}</Muted></View>)}
+    </Card>
     <Card><Text selectable style={s.cardTitle}>Ideal for</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 4 }}>{copy.idealFor.map(item => <Badge key={item} label={item} tone="plain" />)}</View></Card>
+    <Card><Text selectable style={s.cardTitle}>What you'll unlock</Text>{["Personalised health score with green / amber / red bands", "Blood-report biomarker intelligence", "Nutrition prescription and food guidance", "30 / 90 / 180-day progress roadmap", "AI coach for daily questions"].map(item => <Checklist key={item} label={item} />)}</Card>
     <Card><Text selectable style={s.cardTitle}>What to expect</Text>{copy.outcomes.map(item => <Checklist key={item} label={item} />)}</Card>
+    <Card><Text selectable style={s.cardTitle}>Why choose Yuktha</Text>{["Condition-specific, not generic wellness", "Deterministic scoring you can interpret with a clinician", "Your data stays yours — export or delete any time", "Optional products and 1:1 experts, never required"].map(item => <Checklist key={item} label={item} />)}</Card>
     <RowButton icon={ClipboardCheck} title="Take assessment" subtitle="Condition-specific intake and personalized report" onPress={() => navigation.push("AssessmentQuiz", { programKey: key })} />
     <RowButton icon={CreditCard} title="Optional product bundles" subtitle="Shipped products and private 1:1 services" onPress={() => navigation.push("Plans", { programKey: key })} />
     <RowButton icon={LayoutDashboard} title="Open dashboard" subtitle="Your personalised condition dashboard" onPress={() => navigation.push("ConditionDashboard", { programKey: key })} />
@@ -273,12 +278,48 @@ export function AssessmentReportScreen({ navigation, route }: NavProps) {
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}><Back navigation={navigation} title="Assessment Report" /><GlassCard contentStyle={{ gap: 10 }}><Badge label={`${String(report.risk).toUpperCase()} PRIORITY`} tone={report.risk === "high" || report.risk === "urgent" ? "rose" : report.risk === "moderate" ? "amber" : "green"} /><Text selectable style={s.big}>{report.score}/100</Text><Muted>{report.summary}</Muted><Muted>Generated {report.generatedAt ? new Date(report.generatedAt).toLocaleString() : "just now"} · Questionnaire {report.assessmentVersion || route?.params?.assessmentVersion || definition.version}</Muted></GlassCard><View style={s.grid}>{scores.slice(0, 6).map((item: any) => <Metric key={item.label} label={item.label} value={`${item.score}`} sub="wellness indicator" />)}</View><Card><Text selectable style={s.cardTitle}>Why these areas were highlighted</Text>{report.focusAreas?.map((x: string) => <Checklist key={x} label={x} />)}<Muted>The indicators summarize patterns in your answers. They are not validated diagnostic scores and should be interpreted alongside qualified clinical care.</Muted></Card>{report.nextActions?.length ? <Card><Text selectable style={s.cardTitle}>Recommended next steps</Text>{report.nextActions.map((x: string) => <Checklist key={x} label={x} />)}</Card> : null}{report.milestones?.length ? <Card><Text selectable style={s.cardTitle}>Your milestone roadmap</Text>{report.milestones.map((item: any) => <View key={item.timeframe} style={{ paddingVertical: 10, borderTopWidth: 1, borderColor: colors.divider }}><Badge label={String(item.timeframe).toUpperCase()} tone="plain" /><Text selectable style={s.white}>{item.goal}</Text></View>)}</Card> : null}{report.questionsForClinician?.length ? <Card><Text selectable style={s.cardTitle}>Questions for your clinician</Text>{report.questionsForClinician.map((x: string) => <Checklist key={x} label={x} />)}</Card> : null}<Card><ShieldCheck color={colors.green} size={20} /><Text selectable style={s.cardTitle}>Important</Text><Muted>{report.disclaimer || "These patterns are educational and not a diagnosis. Discuss concerning symptoms, pregnancy, medication, or abnormal reports with a qualified clinician."}</Muted></Card><RowButton icon={CreditCard} title="View plans" onPress={() => navigation.push("Plans", { programKey: key })} /><RowButton icon={LayoutDashboard} title="Open dashboard" onPress={() => navigation.push("ConditionDashboard", { programKey: key })} /></ScrollView></SafeAreaView></Screen>;
 }
 
+function creditValue(plan: any, kind: "nutritionist" | "doctor") {
+  if (plan?.consultationCredits?.[kind] != null) return plan.consultationCredits[kind];
+  const feature = (plan?.features || []).find((f: any) => f.key === `${kind}_consultations`);
+  return feature?.tierValue ?? "--";
+}
+
+function PlanComparison({ plans }: { plans: any[] }) {
+  const cols = [...plans].filter(p => p.durationMonths).sort((a, b) => a.durationMonths - b.durationMonths);
+  if (cols.length < 2) return null;
+  const rows: [string, (p: any) => string][] = [
+    ["Price", p => `Rs ${p.priceInInr}`],
+    ["You save", p => p.originalPriceInInr && p.originalPriceInInr > p.priceInInr ? `${Math.round((1 - p.priceInInr / p.originalPriceInInr) * 100)}%` : "--"],
+    ["Product shipments", p => String(p.shipmentCount || p.durationMonths)],
+    ["Nutritionist 1:1", p => String(creditValue(p, "nutritionist"))],
+    ["Doctor 1:1", p => String(creditValue(p, "doctor"))]
+  ];
+  return <Card>
+    <Text style={s.cardTitle}>Compare bundles</Text>
+    <View style={{ flexDirection: "row", borderBottomWidth: 1, borderColor: colors.divider, paddingBottom: 6 }}>
+      <Text style={[planTableStyles.cell, planTableStyles.rowLabel]}>{""}</Text>
+      {cols.map(p => <Text key={p._id || p.label} style={[planTableStyles.cell, planTableStyles.head, (p.isMostPopular || p.isBestValue) && { color: colors.primary }]}>{p.durationMonths} mo</Text>)}
+    </View>
+    {rows.map(([label, get]) => <View key={label} style={{ flexDirection: "row", paddingVertical: 7, borderBottomWidth: 1, borderColor: colors.divider }}>
+      <Text style={[planTableStyles.cell, planTableStyles.rowLabel]}>{label}</Text>
+      {cols.map(p => <Text key={(p._id || p.label) + label} style={planTableStyles.cell}>{get(p)}</Text>)}
+    </View>)}
+    <Muted>Assessments, reports, dashboards and AI features are included with every Yuktha account and are the same across all bundles.</Muted>
+  </Card>;
+}
+
+const planTableStyles = StyleSheet.create({
+  cell: { flex: 1, textAlign: "center", color: colors.text, fontSize: 12, fontWeight: "600" },
+  rowLabel: { flex: 1.4, textAlign: "left", color: colors.muted, fontWeight: "700" },
+  head: { fontWeight: "900", fontSize: 13 }
+});
+
 export function PlansScreen({ navigation, route }: NavProps) {
   const [plans, setPlans] = useState<any[]>([]);
   const key = String(route?.params?.programKey || "pcos");
   useEffect(() => { api.get<any[]>(`/programs/${key}/plans`).then(items => setPlans(items.length ? items : (DEMO_MODE ? demoPlans : []))).catch(() => setPlans(DEMO_MODE ? demoPlans : [])); }, [key]);
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={plans} keyExtractor={x => x._id || x.label} contentContainerStyle={s.list}
-    ListHeaderComponent={<><Back navigation={navigation} title="Physical Product Bundles" /><Card><ShieldCheck color={colors.green} size={20} /><Text style={s.cardTitle}>What this payment covers</Text><Muted>Razorpay is used only for physical products delivered to your address and the listed private 1:1 services. Core app and AI features are included with your account and do not require this purchase.</Muted></Card></>}
+    ListHeaderComponent={<><Back navigation={navigation} title="Physical Product Bundles" /><Card><ShieldCheck color={colors.green} size={20} /><Text style={s.cardTitle}>What this payment covers</Text><Muted>Razorpay is used only for physical products delivered to your address and the listed private 1:1 services. Core app and AI features are included with your account and do not require this purchase.</Muted></Card><PlanComparison plans={plans} /></>}
     ListEmptyComponent={<EmptyState icon={CreditCard} title="Bundles unavailable" body="Check backend connectivity or seed physical product bundles." />}
     renderItem={({ item }) => <Card><Badge label={item.isMostPopular ? "MOST POPULAR BUNDLE" : item.isBestValue ? "BEST VALUE BUNDLE" : "PHYSICAL BUNDLE"} tone={item.isMostPopular ? "rose" : "green"} /><Text style={s.big}>Rs {item.priceInInr}</Text><Text style={s.cardTitle}>{item.label}</Text><Muted>{item.shipmentCount || item.durationMonths} scheduled product shipment(s) to your delivery address.</Muted>{item.includedProducts?.map((product: any) => <Checklist key={product.sku} label={`${product.name || product.sku} - qty ${product.qtyPerShipment || 1} per shipment`} />)}{item.features?.filter((f: any) => f.benefitType === "one_to_one_service").map((f: any) => <Checklist key={f.key || f.label} label={`${f.label}: ${f.tierValue}`} />)}<Muted>Digital access included in this payment: No. App features remain available independently.</Muted><Button title="Buy Physical Bundle" onPress={() => navigation.push("Utility", { type: "checkout", plan: item, programKey: key })} /></Card>}
   /></SafeAreaView></Screen>;
