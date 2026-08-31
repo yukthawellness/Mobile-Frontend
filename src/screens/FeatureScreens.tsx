@@ -197,7 +197,7 @@ function OptionGrid({ items, selected, onPress, multi = false, icons, descriptio
 }
 
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return <Pressable onPress={onPress}><Card style={[s.choice, selected && s.optionActive]}><Text style={s.white}>{label}</Text>{selected ? <Check color={colors.rose} /> : null}</Card></Pressable>;
+  return <Pressable onPress={onPress}><Card style={selected && s.optionActive} contentStyle={s.choice}><Text style={s.white}>{label}</Text>{selected ? <Check color={colors.rose} /> : null}</Card></Pressable>;
 }
 
 function Checklist({ label, done = true }: { label: string; done?: boolean }) {
@@ -307,10 +307,10 @@ const s = StyleSheet.create({
   option: { width: "100%", minHeight: 64, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, paddingHorizontal: 16, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 14 },
   optionLabel: { flex: 1, color: colors.text, fontSize: 16, fontWeight: "700" },
   checkbox: { width: 28, height: 28, borderRadius: 8, borderWidth: 1.5, borderColor: colors.faint, alignItems: "center", justifyContent: "center", flexShrink: 0 },
-  checkboxActive: { backgroundColor: "#239B99", borderColor: "#239B99" },
+  checkboxActive: { backgroundColor: colors.primary, borderColor: colors.primary },
   pressedOption: { opacity: .76, transform: [{ scale: .99 }] },
-  selectionCount: { color: "#239B99", fontSize: 16, fontWeight: "800" },
-  optionActive: { borderColor: colors.primary, backgroundColor: "rgba(155,35,53,.09)" },
+  selectionCount: { color: colors.primary, fontSize: 16, fontWeight: "800" },
+  optionActive: { borderColor: colors.primary, backgroundColor: `${colors.primary}1A` },
   choice: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   check: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 7 },
   checkDot: { width: 22, height: 22, borderRadius: 11, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
@@ -318,7 +318,7 @@ const s = StyleSheet.create({
   status: { color: colors.green, fontWeight: "700", marginTop: 12 },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   pill: { paddingHorizontal: 13, paddingVertical: 9, borderRadius: 16, backgroundColor: colors.wash, borderWidth: 1, borderColor: colors.border },
-  pillActive: { backgroundColor: "rgba(155,35,53,.09)", borderColor: colors.primary },
+  pillActive: { backgroundColor: `${colors.primary}1A`, borderColor: colors.primary },
   pillText: { color: colors.muted, fontWeight: "700" },
   pillTextActive: { color: colors.primary },
   unread: { borderColor: colors.primary }
@@ -335,7 +335,7 @@ const s = StyleSheet.create({
   ,stepperUnit: { color: colors.muted, fontSize: 12, fontWeight: "700", marginTop: 2 }
   ,emojiRow: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 }
   ,emojiBtn: { width: "18%", minWidth: 60, alignItems: "center", gap: 4, paddingVertical: 10, borderRadius: 16, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card }
-  ,emojiBtnActive: { borderColor: colors.primary, backgroundColor: "rgba(155,35,53,.09)" }
+  ,emojiBtnActive: { borderColor: colors.primary, backgroundColor: `${colors.primary}1A` }
   ,emojiGlyph: { fontSize: 28 }
   ,emojiLabel: { color: colors.muted, fontSize: 9, fontWeight: "700", textAlign: "center" }
 });

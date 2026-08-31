@@ -1,7 +1,7 @@
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Polygon, Polyline } from "react-native-svg";
-import { colors } from "../theme";
+import { colors, radius } from "../theme";
 
 export function RingGauge({ value, max = 100, size = 88, strokeWidth = 9, color = colors.primary, centerLabel, caption }: { value: number; max?: number; size?: number; strokeWidth?: number; color?: string; centerLabel?: string; caption?: string }) {
   const radius = (size - strokeWidth) / 2;
@@ -110,7 +110,7 @@ const styles = StyleSheet.create({
   barValue: { color: colors.muted, fontSize: 12, fontWeight: "700" },
   barTrack: { height: 8, borderRadius: 4, backgroundColor: colors.divider, overflow: "hidden" },
   barFill: { height: 8, borderRadius: 4 },
-  tile: { flexGrow: 1, flexBasis: "44%", minHeight: 84, backgroundColor: colors.card, borderRadius: 16, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 6 },
+  tile: { flexGrow: 1, flexBasis: "44%", minHeight: 84, backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: 12, gap: 6 },
   tileLabel: { color: colors.faint, fontSize: 11, textTransform: "uppercase", letterSpacing: .5 },
   tileValue: { fontSize: 20, fontWeight: "900" },
   macroTrack: { height: 12, borderRadius: 6, backgroundColor: colors.divider, overflow: "hidden", flexDirection: "row" },

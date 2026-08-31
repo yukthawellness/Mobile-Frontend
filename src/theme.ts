@@ -1,8 +1,9 @@
 export const colors = {
-  bg: "#FFFFFF",
   bgDeep: "#FFFFFF",
-  wine: "#FFFFFF",
+  bg: "#F6F7FA",
+  bgEdge: "#EDEFF4",
   card: "#FFFFFF",
+  glassTint: "#F7F9FC",
   border: "rgba(20,25,30,0.12)",
   divider: "rgba(20,25,30,0.09)",
   text: "#1A2828",
@@ -18,8 +19,8 @@ export const colors = {
   purple: "#E6A52E",
   disabledText: "rgba(26,40,40,0.40)",
   disabledBg: "#F1F1F2",
-  // Soft neutral fill for icon chips / pills on the white UI.
-  wash: "#F4F4F5"
+  // Soft neutral fill for icon chips / pills, sharing the floor's cool undertone.
+  wash: "#F1F3F7"
 };
 export const spacing = { xs: 6, sm: 10, md: 16, lg: 24, xl: 32 };
 export const radius = { sm: 12, md: 16, lg: 24 };

@@ -8,7 +8,7 @@ import { demoProducts, demoReminders } from "../demoData";
 import { localInsight } from "../healthLogic";
 import { syncHealthData } from "../healthSync";
 import { ConditionDashboardHero } from "./converted/ConditionDashboards";
-import { colors, spacing } from "../theme";
+import { colors, radius, spacing } from "../theme";
 
 const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 const formatInr = (value: number | string) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(value) || 0);
@@ -226,7 +226,7 @@ const s = StyleSheet.create({
   date: { color: colors.faint, fontSize: 12 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   aiButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
-  notice: { borderColor: "rgba(201,150,43,0.38)" },
+  notice: { borderColor: `${colors.gold}61` },
   retry: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
   sectionTitle: { color: colors.text, fontSize: 21, fontWeight: "800", marginTop: 3 },
   todayRow: { minHeight: 62, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.divider },
@@ -250,7 +250,7 @@ const s = StyleSheet.create({
   add: { color: colors.primary, fontWeight: "900", marginTop: 8 },
   quickGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   quickGridPadded: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingHorizontal: spacing.lg },
-  quick: { flexGrow: 1, flexBasis: "44%", minHeight: 70, padding: 14, gap: 8, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
+  quick: { flexGrow: 1, flexBasis: "44%", minHeight: 70, padding: spacing.md, gap: 8, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   quickText: { color: colors.text, fontWeight: "800", textAlign: "center" }
   ,iconTitle: { flexDirection: "row", alignItems: "center", gap: 9, marginBottom: 4 }
   ,guidanceTitle: { color: colors.primary, fontWeight: "800", marginTop: 10, marginBottom: 3 }
@@ -260,7 +260,7 @@ const s = StyleSheet.create({
   ,occurrenceActions: { flexDirection: "row", flexWrap: "wrap", gap: 18, alignItems: "center" }
   ,effortRow: { flexDirection: "row", gap: 8 }
   ,effortPill: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }
-  ,effortPillActive: { borderColor: colors.green, backgroundColor: "rgba(45,143,114,.12)" }
+  ,effortPillActive: { borderColor: colors.green, backgroundColor: `${colors.green}1F` }
   ,effortText: { color: colors.text, fontSize: 11, fontWeight: "800", textTransform: "capitalize" }
   ,categoryRow: { flexDirection: "row", gap: 8, paddingHorizontal: spacing.lg, paddingBottom: 4 }
   ,cartBadge: { position: "absolute", top: -6, right: -6, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: colors.rose, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 }

@@ -4,7 +4,7 @@ import { Flame, Flower2, HeartPulse, ShieldAlert, Sparkles, Waves } from "lucide
 import { api } from "../../api";
 import { Card, GlassCard, Muted, Screen } from "../../components";
 import { BarRow, RingGauge, StatTile } from "../../components/dataViz";
-import { colors } from "../../theme";
+import { colors, radius } from "../../theme";
 import { Back, NavProps, ProgramIcon, styles as s } from "./screenShared";
 import {
   BiomarkerSection, BodyCompositionSection, GlucoseSection, HealthScoreSection, HighestImpactSection,
@@ -69,7 +69,7 @@ export function PCOSDashboardHero({ navigation, programKey, healthScore, healthS
       <StatTile label="Steps" value={metrics.steps == null ? "--" : Number(metrics.steps).toLocaleString()} tone={colors.primary} />
     </View>
     {adherencePct != null ? <BarRow label="Ritual adherence" pct={adherencePct} tone={colors.primary} valueLabel={`${adherencePct}%`} /> : null}
-    {guidanceSummary ? <Card style={styles.tip}><Muted>{guidanceSummary}</Muted></Card> : null}
+    {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
 
@@ -80,7 +80,7 @@ export function MetabolicDashboardHero({ navigation, programKey, healthScore, he
       <StatTile label="Steps" value={metrics.steps == null ? "--" : Number(metrics.steps).toLocaleString()} tone={colors.gold} />
     </View>
     {adherencePct != null ? <BarRow label="Plan adherence" pct={adherencePct} tone={colors.gold} valueLabel={`${adherencePct}%`} /> : null}
-    {guidanceSummary ? <Card style={styles.tip}><Muted>{guidanceSummary}</Muted></Card> : null}
+    {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
 
@@ -91,7 +91,7 @@ export function DiabetesDashboardHero({ navigation, programKey, healthScore, hea
       <StatTile label="Sleep" value={metrics.sleepHours == null ? "--" : `${fmt(metrics.sleepHours, 1)}h`} tone={colors.crimson} />
     </View>
     {adherencePct != null ? <BarRow label="Medication & monitoring adherence" pct={adherencePct} tone={colors.crimson} valueLabel={`${adherencePct}%`} /> : null}
-    {guidanceSummary ? <Card style={styles.tip}><Muted>{guidanceSummary}</Muted></Card> : null}
+    {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
 
@@ -102,7 +102,7 @@ export function AutoimmuneDashboardHero({ navigation, programKey, healthScore, h
       <StatTile label="Resting HR" value={metrics.restingHeartRateBpm == null ? "--" : `${Math.round(metrics.restingHeartRateBpm)} bpm`} tone={colors.sage} />
     </View>
     {adherencePct != null ? <BarRow label="Recovery routine adherence" pct={adherencePct} tone={colors.sage} valueLabel={`${adherencePct}%`} /> : null}
-    {guidanceSummary ? <Card style={styles.tip}><Muted>{guidanceSummary}</Muted></Card> : null}
+    {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
 
@@ -113,7 +113,7 @@ export function BeautyDashboardHero({ navigation, programKey, healthScore, healt
       <StatTile label="Steps" value={metrics.steps == null ? "--" : Number(metrics.steps).toLocaleString()} tone={colors.gold} />
     </View>
     {adherencePct != null ? <BarRow label="Skincare ritual adherence" pct={adherencePct} tone={colors.gold} valueLabel={`${adherencePct}%`} /> : null}
-    {guidanceSummary ? <Card style={styles.tip}><Muted>{guidanceSummary}</Muted></Card> : null}
+    {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
 
@@ -126,7 +126,7 @@ export function WellnessDashboardHero({ navigation, programKey, healthScore, hea
       <StatTile label="Active energy" value={metrics.activeEnergyKcal == null ? "--" : `${Math.round(metrics.activeEnergyKcal)} kcal`} />
     </View>
     {adherencePct != null ? <BarRow label="Daily ritual adherence" pct={adherencePct} valueLabel={`${adherencePct}%`} /> : null}
-    {guidanceSummary ? <Card style={styles.tip}><Muted>{guidanceSummary}</Muted></Card> : null}
+    {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
 
@@ -341,7 +341,7 @@ const styles = StyleSheet.create({
   eyebrow: { fontSize: 11, fontWeight: "900", letterSpacing: 0.6, marginBottom: 2 },
   title: { color: colors.text, fontSize: 21, fontWeight: "900", marginBottom: 4 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tip: { backgroundColor: colors.wash },
+  tip: { backgroundColor: colors.wash, borderRadius: radius.sm, padding: 12 },
   cta: { minHeight: 46, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   ctaText: { color: "white", fontWeight: "800", fontSize: 14 },
   sectionTitle: { color: colors.text, fontSize: 16, fontWeight: "800", marginBottom: 8 },

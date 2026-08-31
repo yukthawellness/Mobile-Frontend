@@ -13,7 +13,7 @@ import { demoExperts, demoProducts, demoTests } from "../../demoData";
 import { localChat, localFoodAnalysis } from "../../healthLogic";
 import { connectNativeHealthSource, joinAgoraRoom, registerPushNotifications } from "../../integrations";
 import { openPublicPolicy, PUBLIC_POLICIES } from "../../legal";
-import { colors, radius } from "../../theme";
+import { colors, radius, spacing } from "../../theme";
 import { uploadMealPhoto, UploadedImage } from "../../uploads";
 import { Back, NavProps, RazorpayCheckoutModal, readRazorpayMessage, styles as s, useRazorpayOrder } from "./screenShared";
 import { programTrackers } from "./programTrackers";
@@ -87,7 +87,7 @@ export function TestsScreen({ navigation }: NavProps) {
 }
 
 const testStyles = StyleSheet.create({
-  pkgCard: { width: 230, gap: 6, padding: 14, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
+  pkgCard: { width: 230, gap: 6, padding: spacing.md, borderRadius: radius.md, backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.border },
   pkgTitle: { color: colors.text, fontSize: 15, fontWeight: "800", marginTop: 4 },
   includes: { color: colors.faint, fontSize: 11, lineHeight: 15 },
   guideRow: { paddingVertical: 8, borderTopWidth: 1, borderTopColor: colors.divider, gap: 2 },
@@ -264,7 +264,7 @@ function ProgramTrackerScreen({ navigation, route }: NavProps) {
     <GlassCard contentStyle={{ gap: 8 }}><Badge label={programKey.replaceAll("_", " ").toUpperCase()} tone="plain" /><Muted>{config.prompt}</Muted><Muted>Today · {new Date().toLocaleDateString()}</Muted></GlassCard>
     {error ? <Card><AlertCircle color={colors.gold} size={20} /><Text selectable style={s.cardTitle}>Check-in unavailable</Text><Muted>{error}</Muted><Button title="Try Again" onPress={load} /></Card> : null}
     {loading ? <Card><Text selectable style={s.cardTitle}>Loading your history…</Text><Muted>Your saved check-ins will appear here.</Muted></Card> : null}
-    <Card><Text selectable style={s.cardTitle}>Overall symptom or concern level</Text><Muted>0 means none and 10 means the strongest level you experienced today.</Muted><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{Array.from({ length: 11 }, (_, value) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: severity === value }} onPress={() => setSeverity(value)} style={{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: severity === value ? colors.primary : colors.border, backgroundColor: severity === value ? "rgba(155,35,53,.10)" : colors.card }}><Text selectable style={{ color: severity === value ? colors.primary : colors.text, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{value}</Text></Pressable>)}</View></Card>
+    <Card><Text selectable style={s.cardTitle}>Overall symptom or concern level</Text><Muted>0 means none and 10 means the strongest level you experienced today.</Muted><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{Array.from({ length: 11 }, (_, value) => <Pressable key={value} accessibilityRole="radio" accessibilityState={{ checked: severity === value }} onPress={() => setSeverity(value)} style={{ width: 42, height: 42, borderRadius: 14, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: severity === value ? colors.primary : colors.border, backgroundColor: severity === value ? `${colors.primary}1A` : colors.card }}><Text selectable style={{ color: severity === value ? colors.primary : colors.text, fontWeight: "900", fontVariant: ["tabular-nums"] }}>{value}</Text></Pressable>)}</View></Card>
     <Card><Text selectable style={s.cardTitle}>What did you notice?</Text><Muted>Select every item that applies today.</Muted>{config.categories.map(category => {
       const active = selected.includes(category);
       return <Pressable key={category} accessibilityRole="checkbox" accessibilityState={{ checked: active }} onPress={() => setSelected(current => active ? current.filter(item => item !== category) : [...current, category])} style={{ minHeight: 48, flexDirection: "row", alignItems: "center", gap: 10, borderTopWidth: 1, borderTopColor: colors.divider }}><View style={{ width: 23, height: 23, borderRadius: 7, borderWidth: 1.5, borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primary : "transparent", alignItems: "center", justifyContent: "center" }}>{active ? <Check color="white" size={15} /> : null}</View><Text selectable style={{ color: colors.text, flex: 1, fontWeight: "700" }}>{category}</Text></Pressable>;
@@ -641,7 +641,7 @@ export function ProfileNativeScreen({ navigation }: NavProps) {
       { label: "Help Center", type: "help", icon: HelpCircle }
     ] }
   ];
-  return <Screen background={["#FFFFFF", "#FFFFFF"]}><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
     <Header title="Profile" right={<Pressable accessibilityRole="button" accessibilityLabel="Edit profile settings" hitSlop={8} onPress={() => go("profile-edit")} style={s.iconBtn}><Settings color={colors.primary} size={18} /></Pressable>} />
 
     <GlassCard>
