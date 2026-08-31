@@ -134,6 +134,6 @@ function RootStack() {
 }
 
 export function AppNavigator() {
-  const linking = { prefixes: ["yuktha://"], config: { screens: { App: { screens: { Notifications: "notifications", Devices: "devices", Tabs: { screens: { Track: "track" } } } } } } } as any;
+  const linking = { prefixes: ["yuktha://"], config: { screens: { App: { screens: { Notifications: "notifications", Devices: "devices", Tabs: { screens: { Track: "track", Store: "store" } } } } } } } as any;
   return <NavigationContainer linking={linking} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.bgDeep, text: colors.text, primary: colors.primary, card: colors.card, border: colors.border } }}><RootStack /></NavigationContainer>;
 }

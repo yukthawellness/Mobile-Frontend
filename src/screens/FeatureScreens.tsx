@@ -220,6 +220,8 @@ export function AddReminderScreen({ navigation }: any) {
   const [name, setName] = useState(""), [action, setAction] = useState(""), [amount, setAmount] = useState(""), [unit, setUnit] = useState("mg"), [time, setTime] = useState("21:30"), [busy, setBusy] = useState(false);
   const [minimum, setMinimum] = useState(""), [target, setTarget] = useState(""), [stretch, setStretch] = useState(""), [prescriber, setPrescriber] = useState("");
   const [relation, setRelation] = useState("none"), [alerts, setAlerts] = useState(true);
+  const [products, setProducts] = useState<any[]>([]);
+  const [productId, setProductId] = useState("");
   const templates: Record<string, { title: string; action: string; time: string; minimum?: string; target?: string; stretch?: string }> = {
     sleep: { title: "Evening wind-down", action: "Begin your evening wind-down.", time: "21:30", minimum: "Dim screens for 10 minutes.", target: "Complete a 20-minute wind-down.", stretch: "Complete a 30-minute wind-down." },
     stress: { title: "Stress reset", action: "Take a comfortable recovery pause.", time: "16:00", minimum: "Pause for 60 seconds.", target: "Use five minutes of guided breathing.", stretch: "Complete a 10-minute recovery session." },
@@ -243,6 +245,15 @@ export function AddReminderScreen({ navigation }: any) {
     }
   };
   const chooseCategory = (value: typeof category) => { setCategory(value); chooseHabit(habits[value][0]); };
+  // Only products with a pack size can be forecast, so only those are worth linking.
+  useEffect(() => { api.get<any[]>("/store/products").then(rows => setProducts(rows.filter(row => Number(row.servingsPerPack) > 0))).catch(() => undefined); }, []);
+  const linkable = habitType === "medication" || habitType === "nutrient";
+  const chooseProduct = (product: any) => {
+    const next = productId === product._id ? "" : product._id;
+    setProductId(next);
+    // A blank title is almost always meant to be the product name.
+    if (next && !name.trim()) setName(product.name);
+  };
   const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
   const treatmentValid = category !== "treatment" || (Number(amount) > 0 && Boolean(prescriber.trim()));
   const save = async () => {
@@ -258,6 +269,7 @@ export function AddReminderScreen({ navigation }: any) {
           prescriber: prescriber.trim(), reasonForUse: "Recorded from the user’s care plan",
           safetyNote: "Do not change the dose without clinician advice."
         }),
+        ...(linkable && productId && { productId }),
         source: "user", frequency: "daily", timesOfDay: [time], relationToMeal: relation,
         alertsEnabled: alerts, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata",
         nutrientStatus: "not_applicable"
@@ -277,6 +289,7 @@ export function AddReminderScreen({ navigation }: any) {
     <Field value={action} onChangeText={setAction} placeholder="One small action" />
     {(category === "lifestyle" || category === "nutrition") ? <Card><Text selectable style={s.cardTitle}>Flexible effort levels</Text><Muted>Minimum keeps the habit alive; stretch is always optional.</Muted><Field value={minimum} onChangeText={setMinimum} placeholder="Minimum action" /><Field value={target} onChangeText={setTarget} placeholder="Target action" /><Field value={stretch} onChangeText={setStretch} placeholder="Stretch action" /></Card> : null}
     {category === "treatment" ? <Card><Text selectable style={s.cardTitle}>Clinician-directed treatment</Text><Field value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="Dosage amount" /><View style={s.chips}>{["mg", "g", "IU", "ml", "tablet"].map(value => <Pressable accessibilityRole="button" key={value} onPress={() => setUnit(value)} style={[s.pill, unit === value && s.pillActive]}><Text style={[s.pillText, unit === value && s.pillTextActive]}>{value}</Text></Pressable>)}</View><Field value={prescriber} onChangeText={setPrescriber} placeholder="Clinician or prescriber" /><Muted>Do not change a prescribed dose without clinician advice.</Muted></Card> : null}
+    {linkable && products.length ? <Card contentStyle={{ gap: 10 }}><Text selectable style={s.cardTitle}>Link a Yuktha product</Text><Muted>Optional. Linking lets us work out when your pack runs out from your real schedule, so the restock reminder lands at the right time.</Muted><View style={s.chips}>{products.map(product => <Pressable accessibilityRole="button" accessibilityState={{ selected: productId === product._id }} key={product._id} onPress={() => chooseProduct(product)} style={[s.pill, productId === product._id && s.pillActive]}><Text style={[s.pillText, productId === product._id && s.pillTextActive]}>{product.name}</Text></Pressable>)}</View>{productId ? <Muted>Tap again to unlink.</Muted> : null}</Card> : null}
     <Field value={time} onChangeText={setTime} placeholder="Time (HH:mm)" />
     <Muted>RELATION TO MEAL</Muted><View style={s.chips}>{["before", "with", "after", "none"].map(value => <Pressable accessibilityRole="button" key={value} onPress={() => setRelation(value)} style={[s.pill, relation === value && s.pillActive]}><Text style={[s.pillText, relation === value && s.pillTextActive]}>{value}</Text></Pressable>)}</View>
     <Choice label="Enable reminder alerts" selected={alerts} onPress={() => setAlerts(!alerts)} />

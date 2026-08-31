@@ -8,6 +8,7 @@ import { demoProducts, demoReminders } from "../demoData";
 import { localInsight } from "../healthLogic";
 import { syncHealthData } from "../healthSync";
 import { ConditionDashboardHero } from "./converted/ConditionDashboards";
+import { RestockCard, RestockItem } from "../components/RestockCard";
 import { colors, radius, spacing } from "../theme";
 
 const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
@@ -28,6 +29,7 @@ export function HomeScreen({ navigation }: any) {
   const [recommendedProducts, setRecommendedProducts] = useState<any[]>([]);
   const [dashboardAdherence, setDashboardAdherence] = useState<any>(null);
   const [nextAppointment, setNextAppointment] = useState<any>(null);
+  const [restock, setRestock] = useState<RestockItem[]>([]);
   const loadDashboard = async (syncDevice = false) => {
     setLoadError("");
     if (syncDevice) await syncHealthData().catch(() => undefined);
@@ -44,7 +46,8 @@ export function HomeScreen({ navigation }: any) {
       get<any[]>("/store/products"),
       get<any>("/tracking/reminders/adherence"),
       get<any[]>("/telehealth/appointments"),
-      get<any>("/devices/health/summary")
+      get<any>("/devices/health/summary"),
+      get<RestockItem[]>("/store/restock")
     ]);
     if (results[0].status === "fulfilled") setAiCapabilities(results[0].value);
     if (results[1].status === "fulfilled") setInsight(results[1].value);
@@ -53,6 +56,7 @@ export function HomeScreen({ navigation }: any) {
     if (results[4].status === "fulfilled") setDashboardAdherence(results[4].value);
     if (results[5].status === "fulfilled") setNextAppointment(results[5].value.find(row => ["booked", "confirmed"].includes(row.status)) || null);
     if (results[6].status === "fulfilled") setHealth(results[6].value);
+    if (results[7].status === "fulfilled") setRestock(results[7].value.filter(row => row.due));
     const failures = (subscriptionsResult ? 0 : 1) + results.filter(result => result.status === "rejected").length;
     if (failures === results.length + 1) setLoadError("We couldn’t refresh your dashboard. Check your connection and try again.");
     else if (failures) setLoadError("Some information could not be refreshed. Your available data is shown below.");
@@ -91,6 +95,7 @@ export function HomeScreen({ navigation }: any) {
   >
     <View style={s.row}><View style={{ flex: 1 }}><Muted>Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"},</Muted><Title>{user?.profile?.name || "Yuktha Member"}</Title><Text selectable style={s.date}>{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Ask Yuktha AI" onPress={() => navigation.push("AIAssistant", { programKey })} style={s.aiButton}><Sparkles color="white" size={20} /></Pressable></View>
     <ConditionDashboardHero navigation={navigation} programKey={programKey} programName={programNames[programKey] || "Everyday Wellness"} healthScore={score} healthStatus={status} adherencePct={dashboardAdherence?.adherencePct ?? null} guidanceSummary={guidance?.summary} nextAppointmentAt={nextAppointment?.scheduledAt ?? null} metrics={metrics} />
+    {restock.map(item => <RestockCard key={item.id} item={item} onResolved={id => setRestock(list => list.filter(row => row.id !== id))} onOpenCart={() => navigation.navigate("Cart")} />)}
     {loadError ? <Card style={s.notice}><View style={s.iconTitle}><AlertCircle color={colors.gold} size={20} /><Text selectable style={s.cardTitle}>Dashboard partially updated</Text></View><Muted>{loadError}</Muted><Pressable accessibilityRole="button" onPress={() => loadDashboard()} style={s.retry}><RefreshCw color={colors.primary} size={16} /><Text style={s.add}>Try again</Text></Pressable></Card> : null}
     <GlassCard contentStyle={{ gap: 14 }}><View style={s.row}><View style={{ flex: 1 }}><Muted>TODAY</Muted><Text selectable style={s.sectionTitle}>Your next best actions</Text></View><Text selectable style={s.date}>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</Text></View>{todayActions.map(item => <Pressable key={item.title} accessibilityRole="button" onPress={item.action} style={({ pressed }) => [s.todayRow, pressed && { opacity: .7 }]}><CheckCircle2 color={colors.green} size={21} /><View style={{ flex: 1 }}><Text selectable style={s.todayTitle}>{item.title}</Text><Muted>{item.detail}</Muted></View><ChevronRight color={colors.muted} size={20} /></Pressable>)}</GlassCard>
     {setupDone < setup.length ? <Card><View style={s.row}><View style={{ flex: 1 }}><Text selectable style={s.cardTitle}>Set up your Yuktha experience</Text><Muted>{setupDone} of {setup.length} completed</Muted></View><Text selectable style={s.setupCount}>{Math.round(setupDone / setup.length * 100)}%</Text></View><View style={s.progress}><View style={[s.progressFill, { width: `${setupDone / setup.length * 100}%` }]} /></View>{setup.map(item => <Pressable key={item.label} accessibilityRole="button" onPress={item.action} style={s.setupRow}>{item.done ? <CheckCircle2 color={colors.green} size={20} /> : <Circle color={colors.faint} size={20} />}<Text selectable style={[s.setupText, item.done && s.done]}>{item.label}</Text><ChevronRight color={colors.faint} size={18} /></Pressable>)}</Card> : null}
@@ -118,15 +123,17 @@ export function StoreScreen({ navigation }: any) {
   const [items, setItems] = useState<any[]>([]);
   const [cartCount, setCartCount] = useState(0);
   const [category, setCategory] = useState("All");
+  const [restock, setRestock] = useState<RestockItem[]>([]);
   const loadCartCount = () => api.get<any>("/store/cart").then(cart => setCartCount((cart?.items || []).reduce((sum: number, it: any) => sum + (it.qty || 1), 0))).catch(() => undefined);
-  useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(DEMO_MODE ? demoProducts : [])); loadCartCount(); }, []);
-  useEffect(() => { const unsubscribe = navigation.addListener("focus", loadCartCount); return unsubscribe; }, [navigation]);
+  const loadRestock = () => api.get<RestockItem[]>("/store/restock").then(rows => setRestock(rows.filter(row => row.due))).catch(() => undefined);
+  useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(DEMO_MODE ? demoProducts : [])); loadCartCount(); loadRestock(); }, []);
+  useEffect(() => { const unsubscribe = navigation.addListener("focus", () => { loadCartCount(); loadRestock(); }); return unsubscribe; }, [navigation]);
   const add = async (item: any) => { try { await api.post("/store/cart/items", { productId: item._id, qty: 1 }); await loadCartCount(); navigation.navigate("Cart"); } catch (error) { Alert.alert("Could not add to cart", (error as Error).message); } };
   const categories = ["All", ...Array.from(new Set(items.flatMap(item => (Array.isArray(item.category) ? item.category : [item.category]).filter(Boolean))))];
   const filtered = category === "All" ? items : items.filter(item => (Array.isArray(item.category) ? item.category : [item.category]).includes(category));
   return <Screen><SafeAreaView style={{ flex: 1 }}><View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Wellness Store</Title><Muted>Products selected for your health journey</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Open cart" hitSlop={12} onPress={() => navigation.navigate("Cart")} style={{ position: "relative" }}><ShoppingBag color={colors.rose} />{cartCount > 0 ? <View style={s.cartBadge}><Text style={s.cartBadgeText}>{cartCount}</Text></View> : null}</Pressable></View>
     {categories.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.categoryRow}>{categories.map(cat => <Pressable key={cat} accessibilityRole="button" onPress={() => setCategory(cat)} style={[s.effortPill, category === cat && s.effortPillActive]}><Text style={s.effortText}>{cat}</Text></Pressable>)}</ScrollView> : null}
-    <FlatList contentInsetAdjustmentBehavior="automatic" data={filtered} keyExtractor={x => x._id} contentContainerStyle={s.list} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={s.productImage}>{item.images?.[0] ? <Image source={{ uri: item.images[0] }} style={s.productImageImg} /> : <ShoppingBag color={colors.rose} size={26} />}{item.isBestSeller ? <View style={s.bestsellerTag}><Badge label="BESTSELLER" tone="rose" /></View> : null}</View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
+    <FlatList contentInsetAdjustmentBehavior="automatic" data={filtered} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={restock.length ? <View style={s.restockHeader}>{restock.map(item => <RestockCard key={item.id} item={item} onResolved={id => setRestock(list => list.filter(row => row.id !== id))} onOpenCart={() => { loadCartCount(); navigation.navigate("Cart"); }} />)}</View> : null} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={s.productImage}>{item.images?.[0] ? <Image source={{ uri: item.images[0] }} style={s.productImageImg} /> : <ShoppingBag color={colors.rose} size={26} />}{item.isBestSeller ? <View style={s.bestsellerTag}><Badge label="BESTSELLER" tone="rose" /></View> : null}</View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
 export function TrackScreen({ navigation }: any) {
@@ -252,6 +259,7 @@ const s = StyleSheet.create({
   quickGridPadded: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingHorizontal: spacing.lg },
   quick: { flexGrow: 1, flexBasis: "44%", minHeight: 70, padding: spacing.md, gap: 8, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   quickText: { color: colors.text, fontWeight: "800", textAlign: "center" }
+  ,restockHeader: { gap: 12, marginBottom: 12 }
   ,iconTitle: { flexDirection: "row", alignItems: "center", gap: 9, marginBottom: 4 }
   ,guidanceTitle: { color: colors.primary, fontWeight: "800", marginTop: 10, marginBottom: 3 }
   ,disclaimer: { color: colors.faint, fontSize: 10, marginTop: 12 }
