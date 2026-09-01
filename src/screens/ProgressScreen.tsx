@@ -2,11 +2,14 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Brain, Droplets, Flame, Footprints, Pill, RefreshCw } from "lucide-react-native";
 import { api } from "../api";
+import { demoProgress } from "../demoData";
 import { Badge, Card, GlassCard, Muted, Screen } from "../components";
 import { BarRow } from "../components/dataViz";
 import { ProgressAvatar, ProgressMood } from "../components/ProgressAvatar";
 import { colors, radius, spacing } from "../theme";
 import { Back, NavProps, styles as s } from "./converted/screenShared";
+
+const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 
 type Pillar = { key: string; label: string; tracked: boolean; met: boolean; scheduled: number; completed: number; pct: number; detail: string };
 type StreakDay = { date: string; state: "full" | "part" | "miss" | "empty"; met: number; missed: number; tracked: number };
@@ -68,6 +71,7 @@ export function ProgressScreen({ navigation }: NavProps) {
       const get = fresh ? api.getFresh : api.get;
       setData(await get<Progress>("/tracking/progress?days=7"));
     } catch (e) {
+      if (DEMO_MODE) { setData(demoProgress as Progress); return; }
       setError((e as Error).message || "We could not load your progress.");
     }
   }, []);

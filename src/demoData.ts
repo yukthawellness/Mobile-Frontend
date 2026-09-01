@@ -59,3 +59,82 @@ export const demoPlans = [
   { _id: "demo-plan-3", label: "3 Month Product Bundle", durationMonths: 3, shipmentCount: 3, priceInInr: 4999, purchaseKind: "physical_bundle", digitalAccessIncluded: false, isMostPopular: true, includedProducts: [{ sku: "YKT-PCOS", name: "PCOS Hormonal Balance Powder", qtyPerShipment: 1 }], features: [{ key: "nutritionist", label: "Private 1:1 nutritionist consultations", tierValue: 3, benefitType: "one_to_one_service" }, { key: "doctor", label: "Private 1:1 doctor consultations", tierValue: 2, benefitType: "one_to_one_service" }] },
   { _id: "demo-plan-6", label: "6 Month Product Bundle", durationMonths: 6, shipmentCount: 6, priceInInr: 8999, purchaseKind: "physical_bundle", digitalAccessIncluded: false, isBestValue: true, includedProducts: [{ sku: "YKT-PCOS", name: "PCOS Hormonal Balance Powder", qtyPerShipment: 1 }], features: [{ key: "nutritionist", label: "Private 1:1 nutritionist consultations", tierValue: 6, benefitType: "one_to_one_service" }, { key: "doctor", label: "Private 1:1 doctor consultations", tierValue: 4, benefitType: "one_to_one_service" }] }
 ];
+
+// Dates are computed at load so the offline demo always shows a live-looking week
+// rather than a frozen one from whenever this file was written.
+const demoDay = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+
+export const demoAdherence = {
+  days: 30,
+  activeReminders: 4,
+  taken: 46,
+  skipped: 7,
+  recorded: 53,
+  adherencePct: 78,
+  scheduled: 60,
+  completed: 47,
+  byCategory: {},
+  byReminder: [],
+  checkIns: []
+};
+
+export const demoHealthSummary = {
+  capturedAt: new Date().toISOString(),
+  metrics: { steps: 8240, sleepHours: 7.1, restingHeartRateBpm: 64, activeEnergyKcal: 430, hrvMs: 48 },
+  analysis: { score: 80, status: "stable" }
+};
+
+export const demoProgress = {
+  date: demoDay(0),
+  timezone: "Asia/Kolkata",
+  score: 80,
+  band: "green",
+  subScores: { metabolic: 78, lifestyle: 84, sleepStress: 80, nutrition: 74 },
+  mood: "good",
+  coach: { icon: "spark", text: "Strong day so far. One more pillar closes it out." },
+  pillars: [
+    { key: "hydration", label: "Hydration", tracked: true, met: true, scheduled: 4, completed: 4, pct: 100, detail: "4 of 4 done" },
+    { key: "activity", label: "Activity", tracked: true, met: true, scheduled: 100, completed: 100, pct: 100, detail: "8,240 steps" },
+    { key: "medicine", label: "Medicine", tracked: true, met: true, scheduled: 1, completed: 1, pct: 100, detail: "1 of 1 done" },
+    { key: "mindset", label: "Mindset", tracked: true, met: false, scheduled: 1, completed: 0, pct: 0, detail: "0 of 1 done" }
+  ],
+  metToday: 3,
+  trackedToday: 4,
+  streak: {
+    current: 6,
+    breaksAt: 3,
+    days: [
+      { date: demoDay(-6), state: "full", met: 4, missed: 0, tracked: 4 },
+      { date: demoDay(-5), state: "full", met: 4, missed: 0, tracked: 4 },
+      { date: demoDay(-4), state: "part", met: 3, missed: 1, tracked: 4 },
+      { date: demoDay(-3), state: "full", met: 4, missed: 0, tracked: 4 },
+      { date: demoDay(-2), state: "full", met: 4, missed: 0, tracked: 4 },
+      { date: demoDay(-1), state: "part", met: 2, missed: 2, tracked: 4 },
+      { date: demoDay(0), state: "part", met: 3, missed: 1, tracked: 4 }
+    ]
+  }
+};
+
+export const demoRestock = [
+  {
+    id: "demo-restock-1",
+    productId: "demo-prod-2",
+    productName: "Daily Multivitamin Gummies",
+    sku: "YKT-MULTI-GUM",
+    qty: 1,
+    purchasedAt: new Date(Date.now() - 62 * 86_400_000).toISOString(),
+    runOutAt: demoDay(4),
+    notifyAt: demoDay(-3),
+    status: "notified",
+    daysLeft: 4,
+    due: true,
+    impact: {
+      note: "You logged 82% of your Daily Multivitamin Gummies doses over the past 2 months. Across the same 2 months, your health score moved from 68 to 80. That pack has roughly 4 days left — reordering now keeps your routine going without a gap.",
+      adherencePct: 82,
+      scoreBefore: 68,
+      scoreAfter: 80,
+      daysElapsed: 62,
+      daysLeft: 4
+    }
+  }
+];

@@ -4,7 +4,7 @@ import { Activity, AlertCircle, Camera, CheckCircle2, ChevronRight, Circle, Clip
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Badge, Button, Card, GlassCard, Muted, Screen, Title } from "../components";
-import { demoProducts, demoReminders } from "../demoData";
+import { demoAdherence, demoHealthSummary, demoProducts, demoReminders, demoRestock } from "../demoData";
 import { localInsight } from "../healthLogic";
 import { syncHealthData } from "../healthSync";
 import { ConditionDashboardHero } from "./converted/ConditionDashboards";
@@ -54,11 +54,15 @@ export function HomeScreen({ navigation }: any) {
     if (results[2].status === "fulfilled") setRecommendedPrograms(results[2].value.filter(row => row.status === "active").slice(0, 2));
     if (results[3].status === "fulfilled") setRecommendedProducts(results[3].value.slice(0, 2));
     if (results[4].status === "fulfilled") setDashboardAdherence(results[4].value);
+    else if (DEMO_MODE) setDashboardAdherence(demoAdherence);
     if (results[5].status === "fulfilled") setNextAppointment(results[5].value.find(row => ["booked", "confirmed"].includes(row.status)) || null);
     if (results[6].status === "fulfilled") setHealth(results[6].value);
+    else if (DEMO_MODE) setHealth(demoHealthSummary);
     if (results[7].status === "fulfilled") setRestock(results[7].value.filter(row => row.due));
+    else if (DEMO_MODE) setRestock(demoRestock as RestockItem[]);
     const failures = (subscriptionsResult ? 0 : 1) + results.filter(result => result.status === "rejected").length;
-    if (failures === results.length + 1) setLoadError("We couldn’t refresh your dashboard. Check your connection and try again.");
+    if (DEMO_MODE) setLoadError("");
+    else if (failures === results.length + 1) setLoadError("We couldn’t refresh your dashboard. Check your connection and try again.");
     else if (failures) setLoadError("Some information could not be refreshed. Your available data is shown below.");
     setLastUpdated(new Date());
   };
@@ -125,7 +129,9 @@ export function StoreScreen({ navigation }: any) {
   const [category, setCategory] = useState("All");
   const [restock, setRestock] = useState<RestockItem[]>([]);
   const loadCartCount = () => api.get<any>("/store/cart").then(cart => setCartCount((cart?.items || []).reduce((sum: number, it: any) => sum + (it.qty || 1), 0))).catch(() => undefined);
-  const loadRestock = () => api.get<RestockItem[]>("/store/restock").then(rows => setRestock(rows.filter(row => row.due))).catch(() => undefined);
+  const loadRestock = () => api.get<RestockItem[]>("/store/restock")
+    .then(rows => setRestock(rows.filter(row => row.due)))
+    .catch(() => setRestock(DEMO_MODE ? demoRestock as RestockItem[] : []));
   useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(DEMO_MODE ? demoProducts : [])); loadCartCount(); loadRestock(); }, []);
   useEffect(() => { const unsubscribe = navigation.addListener("focus", () => { loadCartCount(); loadRestock(); }); return unsubscribe; }, [navigation]);
   const add = async (item: any) => { try { await api.post("/store/cart/items", { productId: item._id, qty: 1 }); await loadCartCount(); navigation.navigate("Cart"); } catch (error) { Alert.alert("Could not add to cart", (error as Error).message); } };
