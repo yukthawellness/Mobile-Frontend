@@ -13,7 +13,6 @@
       }
     },
     "demo": {
-      "//": "EXPO_PUBLIC_API_URL is deliberately unset. .env is gitignored so it never reaches the builder, leaving the variable undefined and the app fully offline against seeded demo data. EAS rejects an empty string, so it cannot be pinned to one here.",
       "distribution": "internal",
       "channel": "preview",
       "env": {
