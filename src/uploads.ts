@@ -3,7 +3,7 @@ import { api } from "./api";
 type SignedUpload = { cloudName: string; apiKey: string; folder: string; resourceType: string; type: string; overwrite: boolean; uniqueFilename: boolean; timestamp: number; signature: string; context: Record<string, string> };
 export type UploadedImage = { publicId: string; secureUrl: string };
 
-async function uploadImage(uri: string, purpose: "meal" | "report"): Promise<UploadedImage> {
+async function uploadImage(uri: string, purpose: "meal" | "report" | "avatar"): Promise<UploadedImage> {
   const signed = await api.post<SignedUpload>("/uploads/cloudinary/signature", { purpose });
   const form = new FormData();
   form.append("file", { uri, type: "image/jpeg", name: `${purpose}-${Date.now()}.jpg` } as any);
@@ -27,3 +27,4 @@ async function uploadImage(uri: string, purpose: "meal" | "report"): Promise<Upl
 
 export const uploadMealPhoto = (uri: string) => uploadImage(uri, "meal");
 export const uploadReportPhoto = (uri: string) => uploadImage(uri, "report");
+export const uploadAvatarPhoto = (uri: string) => uploadImage(uri, "avatar");

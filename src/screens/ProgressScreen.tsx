@@ -6,6 +6,7 @@ import { demoProgress } from "../demoData";
 import { Badge, Card, GlassCard, Muted, Screen } from "../components";
 import { BarRow } from "../components/dataViz";
 import { ProgressAvatar, ProgressMood } from "../components/ProgressAvatar";
+import { CaricatureCard, CaricatureState } from "../components/CaricatureCard";
 import { colors, radius, spacing } from "../theme";
 import { Back, NavProps, styles as s } from "./converted/screenShared";
 
@@ -64,12 +65,15 @@ export function ProgressScreen({ navigation }: NavProps) {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
+  const [caricature, setCaricature] = useState<CaricatureState | null>(null);
 
   const load = useCallback(async (fresh = false) => {
     setError("");
     try {
       const get = fresh ? api.getFresh : api.get;
       setData(await get<Progress>("/tracking/progress?days=7"));
+      // The avatar is a nicety: a failure here must never take down the progress page.
+      get<CaricatureState>("/users/me/caricature").then(setCaricature).catch(() => undefined);
     } catch (e) {
       if (DEMO_MODE) { setData(demoProgress as Progress); return; }
       setError((e as Error).message || "We could not load your progress.");
@@ -118,7 +122,7 @@ export function ProgressScreen({ navigation }: NavProps) {
             <View style={st.avatarSide}>
               {data.pillars.slice(0, 2).map(pillar => <PillarFlag key={pillar.key} pillar={pillar} align="left" />)}
             </View>
-            <ProgressAvatar mood={mood} size={126} />
+            <ProgressAvatar mood={mood} size={126} imageUrl={caricature?.urls?.[mood]} />
             <View style={st.avatarSide}>
               {data.pillars.slice(2).map(pillar => <PillarFlag key={pillar.key} pillar={pillar} align="right" />)}
             </View>
@@ -132,6 +136,8 @@ export function ProgressScreen({ navigation }: NavProps) {
             ? "No routines scheduled today, so nothing counts against your streak."
             : `${data.metToday} of ${data.trackedToday} pillars done today.`}</Muted>
         </GlassCard>
+
+        <CaricatureCard state={caricature} onChange={setCaricature} />
 
         <Text selectable style={st.sectionTitle}>Today&apos;s pillars</Text>
         <View style={st.pillarGrid}>
