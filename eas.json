@@ -17,6 +17,7 @@
       "channel": "preview",
       "env": {
         "EXPO_PUBLIC_DEMO_MODE": "true",
+        "EXPO_PUBLIC_DEMO_OFFLINE": "true",
         "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       },
       "android": {

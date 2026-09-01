@@ -1,6 +1,11 @@
 import { secureStorage } from "./secureStorage";
 
 const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
+// Pins a demo build offline even when an API URL is present. EAS resolves stored environment
+// variables into every build and rejects an empty string, so a demo profile cannot simply
+// blank EXPO_PUBLIC_API_URL; without this the demo would wait out a network round trip on
+// every screen before falling back to its seeded data.
+const DEMO_OFFLINE = process.env.EXPO_PUBLIC_DEMO_OFFLINE === "true";
 const API_URL = process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? "http://10.0.2.2:4000/api/v1" : "");
 const API_TIMEOUT_MS = Math.min(Math.max(Number(process.env.EXPO_PUBLIC_API_TIMEOUT_MS) || 20_000, 5_000), 60_000);
 type Envelope<T> = { success: boolean; data: T; error?: { code: string; message: string } };
@@ -51,7 +56,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   if (!API_URL && !DEMO_MODE) {
     throw new Error("The app server is not configured. Please install a build with EXPO_PUBLIC_API_URL set.");
   }
-  const offlineDemo = DEMO_MODE && !process.env.EXPO_PUBLIC_API_URL;
+  const offlineDemo = DEMO_MODE && (DEMO_OFFLINE || !process.env.EXPO_PUBLIC_API_URL);
   if (offlineDemo) {
     if ((init.method || "GET") === "GET") throw new Error("Using seeded Yuktha demo data");
     return {} as T;
