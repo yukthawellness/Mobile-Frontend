@@ -62,13 +62,28 @@ function HeroShell({ icon: Icon, tone, eyebrow, title, healthScore, statusLine, 
   </GlassCard>;
 }
 
+/**
+ * The dashboard's adherence bar doubles as the entry point to the expanded progress page,
+ * so the number the member sees here and the pillars behind it are one tap apart.
+ */
+function AdherenceBar({ navigation, label, pct, tone }: { navigation: any; label: string; pct: number; tone?: string }) {
+  return <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={`${label}, ${pct} percent. Open your progress page.`}
+    onPress={() => navigation?.navigate("Progress")}
+    style={({ pressed }) => (pressed ? { opacity: .7 } : null)}
+  >
+    <BarRow label={label} pct={pct} tone={tone} valueLabel={`${pct}%  ›`} />
+  </Pressable>;
+}
+
 export function PCOSDashboardHero({ navigation, programKey, healthScore, healthStatus, adherencePct, guidanceSummary, metrics, hideCta }: DashboardHeroProps) {
   return <HeroShell icon={Flower2} tone={colors.primary} eyebrow="PCOS REVERSAL" title="Hormonal Health" healthScore={healthScore} statusLine={statusCopy[healthStatus] || statusCopy.waiting} navigation={navigation} programKey={programKey} hideCta={hideCta}>
     <View style={styles.grid}>
       <StatTile label="Sleep" value={metrics.sleepHours == null ? "--" : `${fmt(metrics.sleepHours, 1)}h`} tone={colors.primary} />
       <StatTile label="Steps" value={metrics.steps == null ? "--" : Number(metrics.steps).toLocaleString()} tone={colors.primary} />
     </View>
-    {adherencePct != null ? <BarRow label="Ritual adherence" pct={adherencePct} tone={colors.primary} valueLabel={`${adherencePct}%`} /> : null}
+    {adherencePct != null ? <AdherenceBar navigation={navigation} label="Ritual adherence" pct={adherencePct} tone={colors.primary} /> : null}
     {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
@@ -79,7 +94,7 @@ export function MetabolicDashboardHero({ navigation, programKey, healthScore, he
       <StatTile label="Active energy" value={metrics.activeEnergyKcal == null ? "--" : `${Math.round(metrics.activeEnergyKcal)} kcal`} tone={colors.gold} />
       <StatTile label="Steps" value={metrics.steps == null ? "--" : Number(metrics.steps).toLocaleString()} tone={colors.gold} />
     </View>
-    {adherencePct != null ? <BarRow label="Plan adherence" pct={adherencePct} tone={colors.gold} valueLabel={`${adherencePct}%`} /> : null}
+    {adherencePct != null ? <AdherenceBar navigation={navigation} label="Plan adherence" pct={adherencePct} tone={colors.gold} /> : null}
     {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
@@ -90,7 +105,7 @@ export function DiabetesDashboardHero({ navigation, programKey, healthScore, hea
       <StatTile label="Resting HR" value={metrics.restingHeartRateBpm == null ? "--" : `${Math.round(metrics.restingHeartRateBpm)} bpm`} tone={colors.crimson} />
       <StatTile label="Sleep" value={metrics.sleepHours == null ? "--" : `${fmt(metrics.sleepHours, 1)}h`} tone={colors.crimson} />
     </View>
-    {adherencePct != null ? <BarRow label="Medication & monitoring adherence" pct={adherencePct} tone={colors.crimson} valueLabel={`${adherencePct}%`} /> : null}
+    {adherencePct != null ? <AdherenceBar navigation={navigation} label="Medication & monitoring adherence" pct={adherencePct} tone={colors.crimson} /> : null}
     {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
@@ -101,7 +116,7 @@ export function AutoimmuneDashboardHero({ navigation, programKey, healthScore, h
       <StatTile label="Sleep" value={metrics.sleepHours == null ? "--" : `${fmt(metrics.sleepHours, 1)}h`} tone={colors.sage} />
       <StatTile label="Resting HR" value={metrics.restingHeartRateBpm == null ? "--" : `${Math.round(metrics.restingHeartRateBpm)} bpm`} tone={colors.sage} />
     </View>
-    {adherencePct != null ? <BarRow label="Recovery routine adherence" pct={adherencePct} tone={colors.sage} valueLabel={`${adherencePct}%`} /> : null}
+    {adherencePct != null ? <AdherenceBar navigation={navigation} label="Recovery routine adherence" pct={adherencePct} tone={colors.sage} /> : null}
     {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
@@ -112,7 +127,7 @@ export function BeautyDashboardHero({ navigation, programKey, healthScore, healt
       <StatTile label="Sleep" value={metrics.sleepHours == null ? "--" : `${fmt(metrics.sleepHours, 1)}h`} tone={colors.gold} />
       <StatTile label="Steps" value={metrics.steps == null ? "--" : Number(metrics.steps).toLocaleString()} tone={colors.gold} />
     </View>
-    {adherencePct != null ? <BarRow label="Skincare ritual adherence" pct={adherencePct} tone={colors.gold} valueLabel={`${adherencePct}%`} /> : null}
+    {adherencePct != null ? <AdherenceBar navigation={navigation} label="Skincare ritual adherence" pct={adherencePct} tone={colors.gold} /> : null}
     {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }
@@ -125,7 +140,7 @@ export function WellnessDashboardHero({ navigation, programKey, healthScore, hea
       <StatTile label="Resting HR" value={metrics.restingHeartRateBpm == null ? "--" : `${Math.round(metrics.restingHeartRateBpm)} bpm`} />
       <StatTile label="Active energy" value={metrics.activeEnergyKcal == null ? "--" : `${Math.round(metrics.activeEnergyKcal)} kcal`} />
     </View>
-    {adherencePct != null ? <BarRow label="Daily ritual adherence" pct={adherencePct} valueLabel={`${adherencePct}%`} /> : null}
+    {adherencePct != null ? <AdherenceBar navigation={navigation} label="Daily ritual adherence" pct={adherencePct} /> : null}
     {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
   </HeroShell>;
 }

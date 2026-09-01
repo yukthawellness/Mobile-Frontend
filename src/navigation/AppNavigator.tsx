@@ -25,7 +25,8 @@ const mainScreens = {
 const featureScreens = {
   onboarding: () => require("../screens/FeatureScreens").OnboardingScreen,
   addReminder: () => require("../screens/FeatureScreens").AddReminderScreen,
-  notifications: () => require("../screens/FeatureScreens").NotificationsScreen
+  notifications: () => require("../screens/FeatureScreens").NotificationsScreen,
+  progress: () => require("../screens/ProgressScreen").ProgressScreen
 };
 const programScreens = {
   programs: () => require("../screens/converted/ProgramScreens").ProgramsNativeScreen,
@@ -82,6 +83,7 @@ function AppStack() {
     <Stack.Screen name="Tabs" component={MainTabs} />
     <Stack.Screen name="AddReminder" getComponent={featureScreens.addReminder} />
     <Stack.Screen name="Notifications" getComponent={featureScreens.notifications} />
+    <Stack.Screen name="Progress" getComponent={featureScreens.progress} />
     <Stack.Screen name="Search" getComponent={careScreens.utility} initialParams={{ type: "search" }} />
     <Stack.Screen name="Reports" getComponent={careScreens.utility} initialParams={{ type: "reports" }} />
     <Stack.Screen name="Policies" getComponent={careScreens.utility} initialParams={{ type: "policies" }} />
@@ -134,6 +136,6 @@ function RootStack() {
 }
 
 export function AppNavigator() {
-  const linking = { prefixes: ["yuktha://"], config: { screens: { App: { screens: { Notifications: "notifications", Devices: "devices", Tabs: { screens: { Track: "track", Store: "store" } } } } } } } as any;
+  const linking = { prefixes: ["yuktha://"], config: { screens: { App: { screens: { Notifications: "notifications", Devices: "devices", Progress: "progress", Tabs: { screens: { Track: "track", Store: "store" } } } } } } } as any;
   return <NavigationContainer linking={linking} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: colors.bgDeep, text: colors.text, primary: colors.primary, card: colors.card, border: colors.border } }}><RootStack /></NavigationContainer>;
 }
