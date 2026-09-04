@@ -17,7 +17,7 @@ export function LoginScreen({ navigation }: any) {
   const [busy, setBusy] = useState(false);
   const submit = async () => { try { setBusy(true); await login(email, password); } catch (error) { Alert.alert("Could not sign in", (error as Error).message); } finally { setBusy(false); } };
   const guest = async () => { try { setBusy(true); await guestLogin(); } catch (error) { Alert.alert("Guest access unavailable", (error as Error).message); } finally { setBusy(false); } };
-  return <Screen><AuthBody><View style={s.brand}><Heart color={colors.primary} size={24} /><Text style={s.brandText}>Yuktha</Text></View><Title>Welcome back,{"\n"}<Text style={{ color: colors.rose }}>beautiful.</Text></Title><Muted>Sign in to continue your health journey</Muted><GlassCard contentStyle={s.form}><Field value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" /><Field value={password} onChangeText={setPassword} secureTextEntry placeholder="Password" /><Button title={busy ? "Signing in…" : "Log In"} onPress={submit} disabled={busy} /><Button title="Continue as Guest" onPress={guest} disabled={busy} />{busy ? <ActivityIndicator color={colors.rose} /> : null}<Pressable onPress={() => navigation.navigate("Otp")}><Text style={s.link}>Sign in with OTP instead</Text></Pressable><Pressable onPress={() => navigation.navigate("Register")}><Text style={s.link}>Don&apos;t have an account? Sign Up</Text></Pressable></GlassCard></AuthBody></Screen>;
+  return <Screen><AuthBody><View style={s.brand}><Heart color={colors.primary} size={24} /><Text style={s.brandText}>Yuktha</Text></View><Title>Welcome back,{"\n"}<Text style={{ color: colors.rose }}>beautiful.</Text></Title><Muted>Sign in to continue your health journey</Muted><GlassCard contentStyle={s.form}><Field value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" /><Field value={password} onChangeText={setPassword} secureTextEntry placeholder="Password" /><Button title={busy ? "Signing in…" : "Log In"} onPress={submit} disabled={busy} /><Button title="Continue as Guest" onPress={guest} disabled={busy} />{busy ? <ActivityIndicator color={colors.rose} /> : null}<Pressable onPress={() => navigation.navigate("Otp")}><Text style={s.link}>Sign in with OTP instead</Text></Pressable><Pressable onPress={() => navigation.navigate("ForgotPassword")}><Text style={s.link}>Forgot your password?</Text></Pressable><Pressable onPress={() => navigation.navigate("Register")}><Text style={s.link}>Don&apos;t have an account? Sign Up</Text></Pressable></GlassCard></AuthBody></Screen>;
 }
 
 export function OtpScreen() {
@@ -39,18 +39,57 @@ export function RegisterScreen() {
   return <Screen><AuthBody><Lock color={colors.rose} size={36} /><Title>Create your account</Title><Muted>Your private health journey starts here.</Muted><GlassCard contentStyle={s.form}><Field value={name} onChangeText={setName} placeholder="Full name" /><Field value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email" /><Field value={password} onChangeText={setPassword} secureTextEntry placeholder="Password (12+ characters)" /><Button title="Create Account" onPress={submit} disabled={!name || !email || password.length < 12} /></GlassCard></AuthBody></Screen>;
 }
 
+/**
+ * Reset is a two-step code flow, not an emailed link: the app already knows how to collect a
+ * six-digit code, and a link would need a deep link and a web fallback to be worth anything.
+ *
+ * The first step answers the same way for every address, so this screen cannot be used to find
+ * out who has an account here. That is why the copy says "if that address has an account".
+ */
 export function ForgotPasswordScreen({ navigation }: any) {
+  const { resetPassword } = useAuth();
   const [email, setEmail] = useState("");
+  const [code, setCode] = useState("");
+  const [password, setPassword] = useState("");
   const [sent, setSent] = useState(false);
-  const submit = async () => {
+  const [busy, setBusy] = useState(false);
+
+  const send = async () => {
     try {
+      setBusy(true);
       await api.post("/auth/password/forgot", { email });
       setSent(true);
     } catch (error) {
-      Alert.alert("Could not send reset link", (error as Error).message);
-    }
+      Alert.alert("Could not send the code", (error as Error).message);
+    } finally { setBusy(false); }
   };
-  return <Screen><AuthBody><Lock color={colors.rose} size={36} /><Title>Reset your password</Title><Muted>{sent ? "Check your inbox for a secure reset link." : "Enter your email and we’ll send a secure reset link."}</Muted><GlassCard contentStyle={s.form}><Field value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" /><Button title={sent ? "Email sent" : "Send reset link"} onPress={submit} disabled={sent || !email} /><Pressable onPress={() => navigation.goBack()}><Text style={s.link}>Back to sign in</Text></Pressable></GlassCard></AuthBody></Screen>;
+
+  const finish = async () => {
+    try {
+      setBusy(true);
+      await resetPassword(email, code, password);
+    } catch (error) {
+      Alert.alert("Could not reset your password", (error as Error).message);
+    } finally { setBusy(false); }
+  };
+
+  return <Screen><AuthBody>
+    <Lock color={colors.rose} size={36} />
+    <Title>Reset your password</Title>
+    <Muted>{sent
+      ? `If ${email} has an account, a six-digit code is on its way. Enter it below with your new password.`
+      : "Enter your email and we’ll send you a six-digit code."}</Muted>
+    <GlassCard contentStyle={s.form}>
+      <Field value={email} onChangeText={setEmail} editable={!sent} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" />
+      {sent ? <>
+        <Field value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} placeholder="6-digit code" style={s.otp} />
+        <Field value={password} onChangeText={setPassword} secureTextEntry placeholder="New password (12+ characters)" />
+        <Button title={busy ? "Please wait…" : "Set new password"} onPress={finish} disabled={busy || code.length !== 6 || password.length < 12} />
+        <Pressable onPress={() => { setSent(false); setCode(""); setPassword(""); }}><Text style={s.link}>Use a different email</Text></Pressable>
+      </> : <Button title={busy ? "Sending…" : "Send code"} onPress={send} disabled={busy || !email} />}
+      <Pressable onPress={() => navigation.goBack()}><Text style={s.link}>Back to sign in</Text></Pressable>
+    </GlassCard>
+  </AuthBody></Screen>;
 }
 
 const s = StyleSheet.create({

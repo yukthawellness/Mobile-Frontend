@@ -3,7 +3,7 @@ import { secureStorage } from "./secureStorage";
 import { api, clearTokens, saveTokens } from "./api";
 
 export type User = { id: string; email: string; profile?: { name?: string; gender?: string; heightCm?: number; weightKg?: number; goals?: string[]; conditions?: string[]; onboarding?: { completed?: boolean; activity?: string; sleepHours?: number; diet?: string } } };
-type AuthValue = { user: User | null; loading: boolean; login: (email: string, password: string) => Promise<void>; guestLogin: () => Promise<void>; verifyOtp: (email: string, code: string) => Promise<void>; reload: () => Promise<void>; logout: () => Promise<void> };
+type AuthValue = { user: User | null; loading: boolean; login: (email: string, password: string) => Promise<void>; guestLogin: () => Promise<void>; verifyOtp: (email: string, code: string) => Promise<void>; resetPassword: (email: string, code: string, password: string) => Promise<void>; reload: () => Promise<void>; logout: () => Promise<void> };
 const AuthContext = createContext<AuthValue>({} as AuthValue);
 const demoUser: User = {
   id: "demo-user",
@@ -68,7 +68,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const verifyOtp = useCallback(async (identifier: string, code: string) => {
     await accept(await api.post("/auth/otp/verify", { identifier, code, purpose: "login" }));
   }, [accept]);
-  const value = useMemo(() => ({ user, loading, reload, login, guestLogin, verifyOtp, logout }), [user, loading, reload, login, guestLogin, verifyOtp, logout]);
+
+  // A reset ends with a session, so the member is not asked to type the password they just set.
+  // The server drops every other refresh token at the same time.
+  const resetPassword = useCallback(async (email: string, code: string, password: string) => {
+    if (demoMode) { setUser({ ...demoUser, email: email || demoUser.email }); return; }
+    await accept(await api.post("/auth/password/reset", { email, code, password }));
+  }, [accept, demoMode]);
+
+  const value = useMemo(() => ({ user, loading, reload, login, guestLogin, verifyOtp, resetPassword, logout }), [user, loading, reload, login, guestLogin, verifyOtp, resetPassword, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
