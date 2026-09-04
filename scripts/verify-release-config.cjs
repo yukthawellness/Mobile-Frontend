@@ -21,11 +21,13 @@ function sha256(relativePath) {
   return crypto.createHash("sha256").update(fs.readFileSync(projectPath(relativePath))).digest("hex");
 }
 
-function load(profile) {
+function load(profile, overrides = {}) {
   process.env.EAS_BUILD_PROFILE = profile;
   process.env.EXPO_PUBLIC_API_URL = profile === "production" ? "https://api.yuktha.example/api/v1" : "http://10.0.2.2:4000/api/v1";
   process.env.EXPO_PUBLIC_DEMO_MODE = "false";
+  process.env.EXPO_PUBLIC_DEMO_OFFLINE = "false";
   process.env.GOOGLE_SERVICES_JSON = profile === "production" ? "/eas/secret/google-services.json" : "";
+  Object.assign(process.env, overrides);
   delete require.cache[configPath];
   return require(configPath)({ config: staticConfig });
 }
@@ -101,5 +103,6 @@ assert.doesNotThrow(() => JSON.parse(fs.readFileSync(projectPath("assets/AppIcon
 assert.doesNotThrow(() => JSON.parse(fs.readFileSync(projectPath("distribution/app-icons/ios/AppIcon.appiconset/Contents.json"), "utf8")));
 assert.equal(sha256("assets/icon.png"), sha256("distribution/app-icons/stores/appstore.png"));
 assert.equal(sha256("assets/adaptive-icon.png"), sha256("distribution/app-icons/android/adaptive-foreground.png"));
+assert.throws(() => load("production", { EXPO_PUBLIC_DEMO_OFFLINE: "true" }), /EXPO_PUBLIC_DEMO_OFFLINE must be false/);
 
 console.log("Release configuration checks passed.");

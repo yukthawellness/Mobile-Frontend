@@ -1,0 +1,7 @@
+{
+  "name": "decode-uri-component",
+  "version": "0.5.0",
+  "description": "CommonJS-compatible patched decoder for query-string 7",
+  "license": "MIT",
+  "main": "index.js"
+}

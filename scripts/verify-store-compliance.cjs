@@ -17,7 +17,7 @@ function sourceFiles(directory) {
   });
 }
 
-assert.equal(pkg.dependencies.expo, "~56.0.18", "Expo SDK 56 must remain pinned to the reconciled release");
+assert.equal(pkg.dependencies.expo, "~56.0.21", "Expo SDK 56 must remain pinned to the reconciled release");
 assert.equal(pkg.dependencies["react-native"], "0.85.3", "React Native must match Expo SDK 56");
 assert.equal(app.ios.privacyManifests.NSPrivacyTracking, false, "Tracking must not be declared without review");
 
@@ -25,6 +25,7 @@ const allowedMobileEnvironment = new Set([
   "EXPO_PUBLIC_API_URL",
   "EXPO_PUBLIC_API_TIMEOUT_MS",
   "EXPO_PUBLIC_DEMO_MODE",
+  "EXPO_PUBLIC_DEMO_OFFLINE",
   "EXPO_PUBLIC_EAS_PROJECT_ID",
   "EXPO_PUBLIC_SENTRY_DSN"
 ]);
@@ -44,6 +45,7 @@ for (const match of read("app.config.js").matchAll(/process\.env\.([A-Z][A-Z0-9_
   );
 }
 assert.match(read("app.config.js"), /Production builds require the GOOGLE_SERVICES_JSON EAS File secret/);
+assert.match(read("app.config.js"), /EXPO_PUBLIC_DEMO_OFFLINE must be false for production builds/);
 
 const policies = read("src/legalPolicies.ts");
 for (const url of ["https://www.yuktha.com/privacy", "https://www.yuktha.com/shipping", "https://www.yuktha.com/terms"]) {
