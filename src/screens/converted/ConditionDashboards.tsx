@@ -21,7 +21,7 @@ export type DashboardHeroProps = {
   adherencePct: number | null;
   guidanceSummary?: string;
   nextAppointmentAt?: string | null;
-  metrics: { steps?: number | null; sleepHours?: number | null; restingHeartRateBpm?: number | null; activeEnergyKcal?: number | null };
+  metrics: { steps?: number | null; sleepHours?: number | null; restingHeartRateBpm?: number | null; activeEnergyKcal?: number | null; systolicMmHg?: number | null; diastolicMmHg?: number | null };
   hideCta?: boolean;
 };
 
@@ -77,6 +77,17 @@ function AdherenceBar({ navigation, label, pct, tone }: { navigation: any; label
   </Pressable>;
 }
 
+/**
+ * Blood pressure only appears once a reading exists.
+ *
+ * Unlike steps or sleep, most members have no cuff, and a permanent "--" tile would read as
+ * something they are failing to do rather than something they simply do not measure.
+ */
+function BloodPressureTile({ metrics, tone }: { metrics: DashboardHeroProps["metrics"]; tone?: string }) {
+  if (metrics.systolicMmHg == null || metrics.diastolicMmHg == null) return null;
+  return <StatTile label="Blood pressure" value={`${Math.round(metrics.systolicMmHg)}/${Math.round(metrics.diastolicMmHg)}`} tone={tone} />;
+}
+
 export function PCOSDashboardHero({ navigation, programKey, healthScore, healthStatus, adherencePct, guidanceSummary, metrics, hideCta }: DashboardHeroProps) {
   return <HeroShell icon={Flower2} tone={colors.primary} eyebrow="PCOS REVERSAL" title="Hormonal Health" healthScore={healthScore} statusLine={statusCopy[healthStatus] || statusCopy.waiting} navigation={navigation} programKey={programKey} hideCta={hideCta}>
     <View style={styles.grid}>
@@ -93,6 +104,7 @@ export function MetabolicDashboardHero({ navigation, programKey, healthScore, he
     <View style={styles.grid}>
       <StatTile label="Active energy" value={metrics.activeEnergyKcal == null ? "--" : `${Math.round(metrics.activeEnergyKcal)} kcal`} tone={colors.gold} />
       <StatTile label="Steps" value={metrics.steps == null ? "--" : Number(metrics.steps).toLocaleString()} tone={colors.gold} />
+      <BloodPressureTile metrics={metrics} tone={colors.gold} />
     </View>
     {adherencePct != null ? <AdherenceBar navigation={navigation} label="Plan adherence" pct={adherencePct} tone={colors.gold} /> : null}
     {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
@@ -104,6 +116,7 @@ export function DiabetesDashboardHero({ navigation, programKey, healthScore, hea
     <View style={styles.grid}>
       <StatTile label="Resting HR" value={metrics.restingHeartRateBpm == null ? "--" : `${Math.round(metrics.restingHeartRateBpm)} bpm`} tone={colors.crimson} />
       <StatTile label="Sleep" value={metrics.sleepHours == null ? "--" : `${fmt(metrics.sleepHours, 1)}h`} tone={colors.crimson} />
+      <BloodPressureTile metrics={metrics} tone={colors.crimson} />
     </View>
     {adherencePct != null ? <AdherenceBar navigation={navigation} label="Medication & monitoring adherence" pct={adherencePct} tone={colors.crimson} /> : null}
     {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}
@@ -139,6 +152,7 @@ export function WellnessDashboardHero({ navigation, programKey, healthScore, hea
       <StatTile label="Steps" value={metrics.steps == null ? "--" : Number(metrics.steps).toLocaleString()} />
       <StatTile label="Resting HR" value={metrics.restingHeartRateBpm == null ? "--" : `${Math.round(metrics.restingHeartRateBpm)} bpm`} />
       <StatTile label="Active energy" value={metrics.activeEnergyKcal == null ? "--" : `${Math.round(metrics.activeEnergyKcal)} kcal`} />
+      <BloodPressureTile metrics={metrics} />
     </View>
     {adherencePct != null ? <AdherenceBar navigation={navigation} label="Daily ritual adherence" pct={adherencePct} /> : null}
     {guidanceSummary ? <View style={styles.tip}><Muted>{guidanceSummary}</Muted></View> : null}

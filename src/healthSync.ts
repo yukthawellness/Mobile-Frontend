@@ -15,11 +15,20 @@ type Metrics = {
   activeEnergyKcal?: number;
   weightKg?: number;
   latestGlucoseMgDl?: number;
+  systolicMmHg?: number;
+  diastolicMmHg?: number;
 };
 
 const average = (values: number[]) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : undefined;
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const finite = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : undefined;
+
+// The server rejects half a reading, so send the pair or neither. Platforms store the two
+// numbers as separate samples and can easily hand back only one of them.
+const bloodPressure = (systolicMmHg?: number, diastolicMmHg?: number) =>
+  systolicMmHg !== undefined && diastolicMmHg !== undefined && diastolicMmHg < systolicMmHg
+    ? { systolicMmHg, diastolicMmHg }
+    : {};
 
 async function readAppleHealth(startDate: string, endDate: string): Promise<Metrics> {
   const health = await import("@kingstinct/react-native-healthkit");
@@ -30,14 +39,16 @@ async function readAppleHealth(startDate: string, endDate: string): Promise<Metr
   const safeSleep = async () => {
     try { return await health.queryCategorySamples("HKCategoryTypeIdentifierSleepAnalysis", { filter, limit: 0, ascending: true }); } catch { return []; }
   };
-  const [steps, heartRates, resting, sleep, energy, weight, glucose] = await Promise.all([
+  const [steps, heartRates, resting, sleep, energy, weight, glucose, systolic, diastolic] = await Promise.all([
     safeStatistics("HKQuantityTypeIdentifierStepCount", ["cumulativeSum"], "count"),
     safeStatistics("HKQuantityTypeIdentifierHeartRate", ["discreteAverage"], "count/min"),
     safeStatistics("HKQuantityTypeIdentifierRestingHeartRate", ["mostRecent"], "count/min"),
     safeSleep(),
     safeStatistics("HKQuantityTypeIdentifierActiveEnergyBurned", ["cumulativeSum"], "kcal"),
     safeStatistics("HKQuantityTypeIdentifierBodyMass", ["mostRecent"], "kg"),
-    safeStatistics("HKQuantityTypeIdentifierBloodGlucose", ["mostRecent"], "mg/dL")
+    safeStatistics("HKQuantityTypeIdentifierBloodGlucose", ["mostRecent"], "mg/dL"),
+    safeStatistics("HKQuantityTypeIdentifierBloodPressureSystolic", ["mostRecent"], "mmHg"),
+    safeStatistics("HKQuantityTypeIdentifierBloodPressureDiastolic", ["mostRecent"], "mmHg")
   ]);
   const asleep = sleep.filter(record => [1, 3, 4, 5].includes(record.value));
   const intervals = asleep.map(record => [record.startDate.getTime(), record.endDate.getTime()] as const).sort((a, b) => a[0] - b[0]);
@@ -54,7 +65,8 @@ async function readAppleHealth(startDate: string, endDate: string): Promise<Metr
     sleepHours: sleepMs ? sleepMs / 3_600_000 : undefined,
     activeEnergyKcal: finite(energy?.sumQuantity?.quantity),
     weightKg: finite(weight?.mostRecentQuantity?.quantity),
-    latestGlucoseMgDl: finite(glucose?.mostRecentQuantity?.quantity)
+    latestGlucoseMgDl: finite(glucose?.mostRecentQuantity?.quantity),
+    ...bloodPressure(finite(systolic?.mostRecentQuantity?.quantity), finite(diastolic?.mostRecentQuantity?.quantity))
   };
 }
 
@@ -64,8 +76,8 @@ async function readHealthConnect(startTime: string, endTime: string): Promise<Me
   const timeRangeFilter = { operator: "between", startTime, endTime } as const;
   const read = async (type: any) => { try { return (await hc.readRecords(type, { timeRangeFilter } as any)).records as any[]; } catch { return []; } };
   const aggregate = async (recordType: any) => { try { return await hc.aggregateRecord({ recordType, timeRangeFilter } as any) as any; } catch { return null; } };
-  const [steps, heartRates, resting, sleep, energy, weights, glucose] = await Promise.all([
-    aggregate("Steps"), aggregate("HeartRate"), aggregate("RestingHeartRate"), aggregate("SleepSession"), aggregate("ActiveCaloriesBurned"), read("Weight"), read("BloodGlucose")
+  const [steps, heartRates, resting, sleep, energy, weights, glucose, pressures] = await Promise.all([
+    aggregate("Steps"), aggregate("HeartRate"), aggregate("RestingHeartRate"), aggregate("SleepSession"), aggregate("ActiveCaloriesBurned"), read("Weight"), read("BloodGlucose"), read("BloodPressure")
   ]);
   const latest = (records: any[]) => [...records].sort((a, b) => new Date(a.time || a.endTime).getTime() - new Date(b.time || b.endTime).getTime()).at(-1);
   return {
@@ -75,7 +87,8 @@ async function readHealthConnect(startTime: string, endTime: string): Promise<Me
     sleepHours: finite(sleep?.SLEEP_DURATION_TOTAL) ? Number(sleep.SLEEP_DURATION_TOTAL) / 3_600 : undefined,
     activeEnergyKcal: finite(energy?.ACTIVE_CALORIES_TOTAL?.inKilocalories),
     weightKg: finite(latest(weights)?.weight?.inKilograms),
-    latestGlucoseMgDl: finite(latest(glucose)?.level?.inMilligramsPerDeciliter)
+    latestGlucoseMgDl: finite(latest(glucose)?.level?.inMilligramsPerDeciliter),
+    ...bloodPressure(finite(latest(pressures)?.systolic?.inMillimetersOfMercury), finite(latest(pressures)?.diastolic?.inMillimetersOfMercury))
   };
 }
 

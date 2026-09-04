@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, SafeAreaView, ScrollView, Text, View } from "react-native";
+import React, { useState } from "react";
+import { ActivityIndicator, Alert, Platform, SafeAreaView, ScrollView, Text, View } from "react-native";
 import { Activity, Bluetooth, Check, HeartPulse, Radio, ShieldCheck, Wind } from "lucide-react-native";
 import { api } from "../../api";
 import { Badge, Button, Card, Muted, Screen } from "../../components";
@@ -14,24 +14,31 @@ const GENERIC_DEVICES: Record<GenericKind, { title: string; name: string; type: 
   breath: { title: "Breath Analyzer", name: "Breath Analyzer", type: "other", vendor: "Bluetooth", icon: Wind, tips: ["Wait 1–2 hours after eating", "Breathe out slowly and fully into the device", "Confirm pairing to link results"] }
 };
 
+/**
+ * Guided setup for a Bluetooth device, on the same honest footing as the CGM and scale flows.
+ *
+ * Yuktha does no Bluetooth scanning of its own, so this screen must not pretend to. The
+ * previous version ran a timer and then announced the device had been "found", which in a
+ * health app means telling someone a monitor is feeding in readings when nothing is. The real
+ * path is the one that works: pair in the manufacturer's app, which writes to Apple Health or
+ * Health Connect, which Yuktha reads. Confirming here records that the member says it is
+ * linked - nothing more, and the copy says so.
+ */
 export function DeviceOnboardingGenericScreen({ navigation, route }: NavProps) {
   const kind = (String(route?.params?.kind || "ring") as GenericKind);
   const device = GENERIC_DEVICES[kind] || GENERIC_DEVICES.ring;
-  const [phase, setPhase] = useState<"searching" | "found" | "connecting" | "connected">("searching");
+  const [connecting, setConnecting] = useState(false);
+  const [connected, setConnected] = useState(false);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setPhase(current => (current === "searching" ? "found" : current)), 2200);
-    return () => clearTimeout(timer);
-  }, []);
-
-  const connect = async () => {
+  const confirmPaired = async () => {
     try {
-      setPhase("connecting");
+      setConnecting(true);
       await api.post("/devices/connect", { deviceId: `${kind}-${Date.now()}`, name: device.name, type: device.type, vendor: device.vendor });
-      setPhase("connected");
+      setConnected(true);
     } catch (error) {
-      setPhase("found");
-      Alert.alert("Could not connect device", (error as Error).message);
+      Alert.alert("Could not link device", (error as Error).message);
+    } finally {
+      setConnecting(false);
     }
   };
 
@@ -40,19 +47,27 @@ export function DeviceOnboardingGenericScreen({ navigation, route }: NavProps) {
     <Back navigation={navigation} title={`${device.title} Setup`} />
     <Badge label="DEVICE SETUP" tone="green" />
     <Card>
-      <View style={s.visualRow}><View style={s.visualIcon}><Icon color={colors.primary} size={20} /></View><Text style={s.cardTitle}>
-        {phase === "searching" ? "Searching for nearby devices…" : phase === "found" ? `${device.title} found` : phase === "connecting" ? "Connecting…" : "Device connected successfully"}
-      </Text></View>
-      {phase === "searching" || phase === "connecting" ? <ActivityIndicator color={colors.primary} style={{ alignSelf: "flex-start", marginVertical: 6 }} /> : null}
-      {phase === "connected" ? <View style={s.visualRow}><Check color={colors.green} size={20} /><Muted>{device.title} is now linked to Yuktha and will appear under Device Connections.</Muted></View> : null}
-      {phase === "found" ? <Button title="Connect" onPress={connect} /> : null}
-      {phase === "connected" ? <Button title="Done" onPress={() => navigation.goBack()} /> : null}
-    </Card>
-    <Card>
-      <Text style={s.cardTitle}>Before you connect</Text>
+      <Text style={s.cardTitle}>Before you link</Text>
       {device.tips.map(tip => <Checklist key={tip} label={tip} />)}
     </Card>
-    <Card><ShieldCheck color={colors.green} size={20} /><Text style={s.cardTitle}>Your data</Text><Muted>Yuktha only reads the health metrics this device shares. You can disconnect it any time from Device Connections.</Muted></Card>
+    <Card>
+      <View style={s.visualRow}><View style={s.visualIcon}><Icon color={colors.primary} size={20} /></View><Text style={s.cardTitle}>{connected ? `${device.title} linked` : "Confirm pairing"}</Text></View>
+      <Muted>{connected
+        ? `${device.title} now appears under Device Connections. Readings arrive once its app shares data with ${Platform.OS === "ios" ? "Apple Health" : "Health Connect"}.`
+        : `Pair the ${device.title.toLowerCase()} in its own app first, then confirm here to link it to your Yuktha profile.`}</Muted>
+      {connected
+        ? <View style={s.visualRow}><Check color={colors.green} size={20} /><Muted>Linked to your profile.</Muted></View>
+        : null}
+      {!connected
+        ? <Button title={connecting ? "Linking…" : "I've paired this device"} disabled={connecting} onPress={confirmPaired} />
+        : <Button title="Done" onPress={() => navigation.goBack()} />}
+      {connecting ? <ActivityIndicator color={colors.primary} style={{ alignSelf: "flex-start", marginVertical: 6 }} /> : null}
+    </Card>
+    <Card>
+      <ShieldCheck color={colors.green} size={20} />
+      <Text style={s.cardTitle}>How readings reach Yuktha</Text>
+      <Muted>Yuktha does not scan for or connect to Bluetooth devices directly. Your device shares readings with {Platform.OS === "ios" ? "Apple Health" : "Health Connect"}, and Yuktha reads them from there once you connect that platform in Device Connections. You can disconnect at any time.</Muted>
+    </Card>
   </ScrollView></SafeAreaView></Screen>;
 }
 

@@ -96,7 +96,9 @@ export async function connectNativeHealthSource() {
         "HKQuantityTypeIdentifierActiveEnergyBurned",
         "HKQuantityTypeIdentifierRestingHeartRate",
         "HKQuantityTypeIdentifierBodyMass",
-        "HKQuantityTypeIdentifierBloodGlucose"
+        "HKQuantityTypeIdentifierBloodGlucose",
+        "HKQuantityTypeIdentifierBloodPressureSystolic",
+        "HKQuantityTypeIdentifierBloodPressureDiastolic"
       ]
     });
     await enablePeriodicHealthSync();
@@ -116,6 +118,7 @@ export async function connectNativeHealthSource() {
       ,{ accessType: "read", recordType: "RestingHeartRate" }
       ,{ accessType: "read", recordType: "ActiveCaloriesBurned" }
       ,{ accessType: "read", recordType: "BloodGlucose" }
+      ,{ accessType: "read", recordType: "BloodPressure" }
       ,{ accessType: "read", recordType: "BackgroundAccessPermission" }
     ]);
     await enablePeriodicHealthSync();
