@@ -11,9 +11,28 @@ module.exports = ({ config }) => {
     }
     if (demoMode) throw new Error("EXPO_PUBLIC_DEMO_MODE must be false for production builds");
     if (demoOffline) throw new Error("EXPO_PUBLIC_DEMO_OFFLINE must be false for production builds");
-    if (!googleServicesFile) throw new Error("Production builds require the GOOGLE_SERVICES_JSON EAS File secret");
+    // Secret file variables are only available on the EAS builder, not in local CLI config resolution.
+    if (process.env.EAS_BUILD_PLATFORM === "android" && !googleServicesFile) {
+      throw new Error("Production builds require the GOOGLE_SERVICES_JSON EAS File secret");
+    }
   }
   const expo = config;
+
+  if (process.env.EAS_BUILD_PLATFORM === "android" && googleServicesFile) {
+    let firebase;
+    try {
+      firebase = JSON.parse(require("node:fs").readFileSync(googleServicesFile, "utf8"));
+    } catch {
+      throw new Error("GOOGLE_SERVICES_JSON must point to a readable Firebase Android configuration JSON file");
+    }
+    if (firebase.type === "service_account" || firebase.private_key) {
+      throw new Error("GOOGLE_SERVICES_JSON must be google-services.json, not a private service account key");
+    }
+    if (!firebase.project_info?.project_number || !firebase.project_info?.project_id ||
+        !firebase.client?.some(client => client.client_info?.android_client_info?.package_name === expo.android.package)) {
+      throw new Error(`GOOGLE_SERVICES_JSON must contain the Firebase Android app for ${expo.android.package}`);
+    }
+  }
 
   return {
     ...expo,

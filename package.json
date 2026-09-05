@@ -11,7 +11,9 @@
     "export:web": "expo export --platform web",
     "serve:web": "npx firebase-tools@14.12.0 emulators:start --only hosting",
     "deploy:web:firebase": "npm run export:web && npx firebase-tools@14.12.0 deploy --only hosting",
+    "prebuild:ios:production": "npm run verify:release",
     "build:ios:production": "npx eas-cli@latest build --platform ios --profile production",
+    "prebuild:android:production": "npm run verify:release",
     "build:android:production": "npx eas-cli@latest build --platform android --profile production",
     "submit:ios:production": "npx eas-cli@latest submit --platform ios --profile production --latest",
     "submit:android:production": "npx eas-cli@latest submit --platform android --profile production --latest",
@@ -31,6 +33,7 @@
     "@react-navigation/native": "^7.1.19",
     "@react-navigation/native-stack": "^7.6.2",
     "@sentry/react-native": "~7.11.0",
+    "decode-uri-component": "file:./vendor/decode-uri-component-cjs",
     "expo": "~56.0.21",
     "expo-background-task": "~56.0.27",
     "expo-blur": "~56.0.4",
@@ -74,7 +77,7 @@
     "metro": "0.84.5",
     "metro-config": "0.84.5",
     "metro-transform-worker": "0.84.5",
-    "decode-uri-component": "file:./vendor/decode-uri-component-cjs",
+    "decode-uri-component": "$decode-uri-component",
     "uuid": "11.1.1"
   }
 }

@@ -4,7 +4,10 @@
 !.env.example
 node_modules
 .expo
+/android
+/ios
 dist
+dist-*/
 tmp-*
 distribution/
 *.log

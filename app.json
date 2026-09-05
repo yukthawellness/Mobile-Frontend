@@ -77,6 +77,7 @@
       ]
     },
     "plugins": [
+      "./plugins/withFirebaseAndroid.cjs",
       "@sentry/react-native",
       "expo-secure-store",
       "expo-sharing",

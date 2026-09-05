@@ -3,6 +3,18 @@ const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const staticConfig = require("../app.json").expo;
+const firebaseGradle = require("../plugins/withFirebaseAndroid.cjs");
+
+const projectGradle = firebaseGradle.configureProject("buildscript { dependencies { classpath('com.android.tools.build:gradle') } }");
+assert.match(projectGradle, /com\.google\.gms:google-services:4\.5\.0/);
+assert.equal(firebaseGradle.configureProject(projectGradle), projectGradle);
+assert.equal(firebaseGradle.configureProject(projectGradle.replace("4.5.0", "4.4.4")), projectGradle);
+const appGradle = firebaseGradle.configureApp('apply plugin: "com.android.application"\ndependencies { }');
+assert.match(appGradle, /apply plugin: "com.google.gms.google-services"/);
+assert.match(appGradle, /com\.google\.firebase:firebase-bom:34\.18\.0/);
+assert.equal(firebaseGradle.configureApp(appGradle), appGradle);
+assert.throws(() => firebaseGradle.configureProject(""), /dependencies block/);
+assert.throws(() => firebaseGradle.configureApp(""), /dependencies block/);
 
 const configPath = path.resolve(__dirname, "..", "app.config.js");
 const projectRoot = path.resolve(__dirname, "..");
@@ -23,6 +35,7 @@ function sha256(relativePath) {
 
 function load(profile, overrides = {}) {
   process.env.EAS_BUILD_PROFILE = profile;
+  process.env.EAS_BUILD_PLATFORM = "";
   process.env.EXPO_PUBLIC_API_URL = profile === "production" ? "https://api.yuktha.example/api/v1" : "http://10.0.2.2:4000/api/v1";
   process.env.EXPO_PUBLIC_DEMO_MODE = "false";
   process.env.EXPO_PUBLIC_DEMO_OFFLINE = "false";
@@ -104,5 +117,32 @@ assert.doesNotThrow(() => JSON.parse(fs.readFileSync(projectPath("distribution/a
 assert.equal(sha256("assets/icon.png"), sha256("distribution/app-icons/stores/appstore.png"));
 assert.equal(sha256("assets/adaptive-icon.png"), sha256("distribution/app-icons/android/adaptive-foreground.png"));
 assert.throws(() => load("production", { EXPO_PUBLIC_DEMO_OFFLINE: "true" }), /EXPO_PUBLIC_DEMO_OFFLINE must be false/);
+
+assert.doesNotThrow(() => load("production", { GOOGLE_SERVICES_JSON: "" }));
+assert.doesNotThrow(() => load("production", { EAS_BUILD_PLATFORM: "ios", GOOGLE_SERVICES_JSON: "" }));
+assert.throws(() => load("production", { EAS_BUILD_PLATFORM: "android", GOOGLE_SERVICES_JSON: "" }), /GOOGLE_SERVICES_JSON EAS File secret/);
+assert.throws(() => load("production", { EAS_BUILD_PLATFORM: "android" }), /readable Firebase Android configuration/);
+
+const fixtureDirectory = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "yuktha-firebase-"));
+const fixturePath = path.join(fixtureDirectory, "google-services.json");
+try {
+  const fixture = {
+    project_info: { project_id: "test-project", project_number: "123456789" },
+    client: [{ client_info: { android_client_info: { package_name: "com.yuktha.health" } } }]
+  };
+  fs.writeFileSync(fixturePath, JSON.stringify(fixture));
+  assert.doesNotThrow(() => load("production", { EAS_BUILD_PLATFORM: "android", GOOGLE_SERVICES_JSON: fixturePath }));
+  fixture.client[0].client_info.android_client_info.package_name = "com.wrong.app";
+  fs.writeFileSync(fixturePath, JSON.stringify(fixture));
+  assert.throws(() => load("production", { EAS_BUILD_PLATFORM: "android", GOOGLE_SERVICES_JSON: fixturePath }), /Firebase Android app for com.yuktha.health/);
+  fs.writeFileSync(fixturePath, JSON.stringify({ type: "service_account", private_key: "test-only" }));
+  assert.throws(() => load("production", { EAS_BUILD_PLATFORM: "android", GOOGLE_SERVICES_JSON: fixturePath }), /not a private service account key/);
+} finally {
+  fs.rmSync(fixtureDirectory, { recursive: true, force: true });
+}
+
+const easIgnore = fs.readFileSync(projectPath(".easignore"), "utf8");
+assert.match(easIgnore, /^\/android\s*$/m, "EAS must regenerate Android from config plugins");
+assert.match(easIgnore, /^\/ios\s*$/m, "EAS must regenerate iOS from config plugins");
 
 console.log("Release configuration checks passed.");

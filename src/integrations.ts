@@ -76,11 +76,21 @@ export async function startNotificationResponseHandling() {
   if (!Notifications) return () => undefined;
   const open = (response: any) => {
     const url = response?.notification?.request?.content?.data?.deepLink;
-    if (typeof url === "string" && /^yuktha:\/\/(notifications|track)$/.test(url)) void Linking.openURL(url);
+    if (typeof url === "string" && /^yuktha:\/\/(notifications|track)$/.test(url)) {
+      void Linking.openURL(url).catch(() => console.warn("Unable to open notification destination."));
+    }
   };
   const subscription = Notifications.addNotificationResponseReceivedListener(open);
-  const last = await Notifications.getLastNotificationResponseAsync();
-  if (last) open(last);
+  try {
+    const last = await Notifications.getLastNotificationResponseAsync();
+    if (last) {
+      open(last);
+      await Notifications.clearLastNotificationResponseAsync();
+    }
+  } catch (error) {
+    subscription.remove();
+    throw error;
+  }
   return () => subscription.remove();
 }
 

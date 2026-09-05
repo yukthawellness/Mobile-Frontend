@@ -23,8 +23,14 @@ function NativeServices() {
       void import("./integrations").then(async ({ registerPushNotifications, startNotificationResponseHandling }) => {
         if (cancelled) return;
         stopNotificationHandling = await startNotificationResponseHandling();
+        if (cancelled) {
+          stopNotificationHandling();
+          return;
+        }
         const result = await registerPushNotifications();
         if (!result.ok && !cancelled) console.warn(result.status);
+      }).catch(() => {
+        if (!cancelled) console.warn("Notification setup failed. It will retry next session.");
       });
     });
     return () => {

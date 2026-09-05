@@ -131,7 +131,7 @@ function RootStack() {
   const { user, loading } = useAuth();
   if (loading) return <View style={{ flex: 1, backgroundColor: colors.bgDeep, alignItems: "center", justifyContent: "center" }}><ActivityIndicator color={colors.rose} /></View>;
   return <Stack.Navigator screenOptions={{ headerShown: false, animation: "fade" }}>
-    {user ? (user.profile?.onboarding?.completed ? <Stack.Screen name="App" component={AppStack} /> : <Stack.Screen name="Onboarding" getComponent={featureScreens.onboarding} />) : <><Stack.Screen name="Login" getComponent={authScreens.login} /><Stack.Screen name="Otp" getComponent={authScreens.otp} /><Stack.Screen name="Register" getComponent={authScreens.register} /></>}
+    {user ? (user.profile?.onboarding?.completed ? <Stack.Screen name="App" component={AppStack} /> : <Stack.Screen name="Onboarding" getComponent={featureScreens.onboarding} />) : <><Stack.Screen name="Login" getComponent={authScreens.login} /><Stack.Screen name="Otp" getComponent={authScreens.otp} /><Stack.Screen name="Register" getComponent={authScreens.register} /><Stack.Screen name="ForgotPassword" getComponent={authScreens.forgot} /></>}
   </Stack.Navigator>;
 }
 

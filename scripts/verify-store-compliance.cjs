@@ -29,7 +29,7 @@ const allowedMobileEnvironment = new Set([
   "EXPO_PUBLIC_EAS_PROJECT_ID",
   "EXPO_PUBLIC_SENTRY_DSN"
 ]);
-const allowedConfigEnvironment = new Set(["EAS_BUILD_PROFILE", "GOOGLE_SERVICES_JSON"]);
+const allowedConfigEnvironment = new Set(["EAS_BUILD_PROFILE", "EAS_BUILD_PLATFORM", "GOOGLE_SERVICES_JSON"]);
 const mobileBundleFiles = [path.join(root, "index.js"), ...sourceFiles(path.join(root, "src"))];
 for (const file of mobileBundleFiles) {
   const contents = fs.readFileSync(file, "utf8");
