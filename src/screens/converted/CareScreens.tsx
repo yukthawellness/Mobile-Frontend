@@ -5,7 +5,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Activity, AlertCircle, Bell, Bluetooth, CalendarDays, Check, CreditCard, FileText, HelpCircle, History, Package, Play, Radio, Send, Settings, Share2, ShieldCheck, ShoppingBag, TrendingUp, UserCog, UserRound, Utensils, Watch } from "lucide-react-native";
 import { WebViewMessageEvent } from "react-native-webview";
-import { api } from "../../api";
+import { api, sendChatbotMessage } from "../../api";
 import { useAuth } from "../../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, RowButton, Screen } from "../../components";
 import { Chip } from "../../components/dataViz";
@@ -104,17 +104,19 @@ export function AIAssistantScreen({ navigation, route }: NavProps) {
   const programKey = String(route?.params?.programKey || "wellness");
   const [messages, setMessages] = useState<Array<{ role: "ai" | "user"; text: string; provider?: string; model?: string; reported?: boolean }>>([{ role: "ai", text: "Hi, I am Yuktha AI. Ask me about meals, exercise, sleep, symptoms, reports, or your current health score.", provider: "local", model: "welcome" }]);
   const [input, setInput] = useState("");
+  const [sending, setSending] = useState(false);
   const send = async (preset?: string) => {
     const question = (preset ?? input).trim();
-    if (!question) return;
+    if (!question || sending) return;
     setMessages(v => [...v, { role: "user", text: question }]);
     setInput("");
+    setSending(true);
     try {
-      const reply = await api.post<{ text: string; provider?: string; model?: string }>("/ai/chat", { message: question, programKey });
+      const reply = await sendChatbotMessage(question).catch(() => api.post<{ text: string; provider?: string; model?: string }>("/ai/chat", { message: question, programKey }));
       setMessages(v => [...v, { role: "ai", text: reply.text, provider: reply.provider, model: reply.model }]);
     } catch {
       setMessages(v => [...v, { role: "ai", text: localChat(question, programKey), provider: "local", model: "offline-fallback" }]);
-    }
+    } finally { setSending(false); }
   };
   const presetPrompt = typeof route?.params?.prompt === "string" ? route.params.prompt : "";
   useEffect(() => { if (presetPrompt) void send(presetPrompt); }, [presetPrompt]);
@@ -143,7 +145,7 @@ export function AIAssistantScreen({ navigation, route }: NavProps) {
       }))
     ]);
   };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={s.content}><Back navigation={navigation} title="AI Assistant" /><FlatList data={messages} keyExtractor={(_, i) => String(i)} style={{ flex: 1 }} renderItem={({ item, index }) => <View><View style={[s.bubble, item.role === "user" && s.userBubble]}><Text style={s.white}>{item.text}</Text></View>{item.role === "ai" && item.model !== "welcome" ? <Pressable disabled={item.reported} onPress={() => report(index)}><Muted>{item.reported ? "Reported for review" : "Report this AI response"}</Muted></Pressable> : null}</View>} /><View style={s.inputRow}><Field value={input} onChangeText={setInput} placeholder="Ask Yuktha..." style={{ flex: 1 }} /><Pressable onPress={() => send()} style={s.iconBtn}><Send color="white" size={18} /></Pressable></View></View></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={s.content}><Back navigation={navigation} title="AI Assistant" /><FlatList data={messages} keyExtractor={(_, i) => String(i)} style={{ flex: 1 }} renderItem={({ item, index }) => <View><View style={[s.bubble, item.role === "user" && s.userBubble]}><Text style={s.white}>{item.text}</Text></View>{item.role === "ai" && item.model !== "welcome" ? <Pressable disabled={item.reported} onPress={() => report(index)}><Muted>{item.reported ? "Reported for review" : "Report this AI response"}</Muted></Pressable> : null}</View>} /><View style={s.inputRow}><Field value={input} onChangeText={setInput} placeholder="Ask Yuktha..." style={{ flex: 1 }} /><Pressable disabled={sending} onPress={() => send()} style={[s.iconBtn, sending && { opacity: 0.6 }]}><Send color="white" size={18} /></Pressable></View></View></SafeAreaView></Screen>;
 }
 
 export function UtilityScreen({ navigation, route }: NavProps) {

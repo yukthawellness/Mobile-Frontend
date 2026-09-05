@@ -24,6 +24,7 @@ assert.equal(app.ios.privacyManifests.NSPrivacyTracking, false, "Tracking must n
 const allowedMobileEnvironment = new Set([
   "EXPO_PUBLIC_API_URL",
   "EXPO_PUBLIC_API_TIMEOUT_MS",
+  "EXPO_PUBLIC_CHATBOT_URL",
   "EXPO_PUBLIC_DEMO_MODE",
   "EXPO_PUBLIC_DEMO_OFFLINE",
   "EXPO_PUBLIC_EAS_PROJECT_ID",
@@ -53,6 +54,10 @@ for (const url of ["https://www.yuktha.com/privacy", "https://www.yuktha.com/shi
 }
 
 const careScreens = read("src/screens/converted/CareScreens.tsx");
+const apiClient = read("src/api.ts");
+assert.match(apiClient, /https:\/\/yuktha\.com\/api\/ask\/stream/, "The chatbot must use the approved Yuktha HTTPS endpoint");
+assert.match(apiClient, /Authorization: `Bearer \$\{accessToken\}`/, "The chatbot must send the signed-in member's bearer token");
+assert.match(careScreens, /sendChatbotMessage\(question\)/, "The AI assistant must use the Yuktha chatbot connection");
 assert.match(
   careScreens,
   /source:\s*params\.appointment\s*\?\s*"consultation"\s*:\s*params\.plan\s*\?\s*"physical_bundle"\s*:\s*"store"/,
