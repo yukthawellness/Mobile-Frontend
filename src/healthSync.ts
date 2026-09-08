@@ -116,10 +116,11 @@ if (!TaskManager.isTaskDefined(HEALTH_SYNC_TASK)) {
   });
 }
 
-export async function enablePeriodicHealthSync() {
+export async function enablePeriodicHealthSync({ background = true }: { background?: boolean } = {}) {
   if (Platform.OS !== "ios" && Platform.OS !== "android") return false;
-  if (!await TaskManager.isTaskRegisteredAsync(HEALTH_SYNC_TASK)) await BackgroundTask.registerTaskAsync(HEALTH_SYNC_TASK, { minimumInterval: 15 });
   await secureStorage.setItemAsync("healthSyncEnabled", "true");
+  if (!background) return false;
+  if (!await TaskManager.isTaskRegisteredAsync(HEALTH_SYNC_TASK)) await BackgroundTask.registerTaskAsync(HEALTH_SYNC_TASK, { minimumInterval: 15 });
   return true;
 }
 

@@ -1,11 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Activity, AlertCircle, Camera, CheckCircle2, ChevronRight, Circle, ClipboardList, FileText, Heart, Moon, RefreshCw, Search, ShoppingBag, Sparkles, Stethoscope, Watch, Zap } from "lucide-react-native";
+import { Activity, AlertCircle, Camera, CheckCircle2, ChevronRight, Circle, ClipboardList, FileText, RefreshCw, Search, ShoppingBag, Sparkles, Stethoscope, Watch } from "lucide-react-native";
 import { api } from "../api";
 import { useAuth } from "../auth";
 import { Badge, Button, Card, GlassCard, Muted, Screen, Title } from "../components";
 import { demoAdherence, demoHealthSummary, demoProducts, demoReminders, demoRestock } from "../demoData";
-import { localInsight } from "../healthLogic";
 import { syncHealthData } from "../healthSync";
 import { ConditionDashboardHero } from "./converted/ConditionDashboards";
 import { RestockCard, RestockItem } from "../components/RestockCard";
@@ -20,13 +19,10 @@ export function HomeScreen({ navigation }: any) {
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
-  const [insight, setInsight] = useState(localInsight("wellness"));
   const [health, setHealth] = useState<any>(null);
   const [guidance, setGuidance] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
-  const [aiCapabilities, setAiCapabilities] = useState<any>(null);
   const [recommendedPrograms, setRecommendedPrograms] = useState<any[]>([]);
-  const [recommendedProducts, setRecommendedProducts] = useState<any[]>([]);
   const [dashboardAdherence, setDashboardAdherence] = useState<any>(null);
   const [nextAppointment, setNextAppointment] = useState<any>(null);
   const [restock, setRestock] = useState<RestockItem[]>([]);
@@ -40,25 +36,19 @@ export function HomeScreen({ navigation }: any) {
     const activeProgramKey = active?.programKey || "wellness";
     if (active) api.post<any>("/ai/personalized-guidance", { programKey: activeProgramKey }).then(setGuidance).catch(() => undefined);
     const results = await Promise.allSettled([
-      get<any>("/ai/capabilities"),
-      get<any>(`/ai/insight?programKey=${encodeURIComponent(activeProgramKey)}`),
       get<any[]>("/programs"),
-      get<any[]>("/store/products"),
       get<any>("/tracking/reminders/adherence"),
       get<any[]>("/telehealth/appointments"),
       get<any>("/devices/health/summary"),
       get<RestockItem[]>("/store/restock")
     ]);
-    if (results[0].status === "fulfilled") setAiCapabilities(results[0].value);
-    if (results[1].status === "fulfilled") setInsight(results[1].value);
-    if (results[2].status === "fulfilled") setRecommendedPrograms(results[2].value.filter(row => row.status === "active").slice(0, 2));
-    if (results[3].status === "fulfilled") setRecommendedProducts(results[3].value.slice(0, 2));
-    if (results[4].status === "fulfilled") setDashboardAdherence(results[4].value);
+    if (results[0].status === "fulfilled") setRecommendedPrograms(results[0].value.filter(row => row.status === "active").slice(0, 2));
+    if (results[1].status === "fulfilled") setDashboardAdherence(results[1].value);
     else if (DEMO_MODE) setDashboardAdherence(demoAdherence);
-    if (results[5].status === "fulfilled") setNextAppointment(results[5].value.find(row => ["booked", "confirmed"].includes(row.status)) || null);
-    if (results[6].status === "fulfilled") setHealth(results[6].value);
+    if (results[2].status === "fulfilled") setNextAppointment(results[2].value.find(row => ["booked", "confirmed"].includes(row.status)) || null);
+    if (results[3].status === "fulfilled") setHealth(results[3].value);
     else if (DEMO_MODE) setHealth(demoHealthSummary);
-    if (results[7].status === "fulfilled") setRestock(results[7].value.filter(row => row.due));
+    if (results[4].status === "fulfilled") setRestock(results[4].value.filter(row => row.due));
     else if (DEMO_MODE) setRestock(demoRestock as RestockItem[]);
     const failures = (subscriptionsResult ? 0 : 1) + results.filter(result => result.status === "rejected").length;
     if (DEMO_MODE) setLoadError("");
@@ -71,12 +61,6 @@ export function HomeScreen({ navigation }: any) {
   const metrics = health?.metrics || {};
   const status = health?.analysis?.status || "waiting";
   const score = Number.isFinite(health?.analysis?.score) ? health.analysis.score : null;
-  const stats = [
-    { icon: Activity, label: "Active energy", value: metrics.activeEnergyKcal == null ? "--" : String(Math.round(metrics.activeEnergyKcal)), sub: "kcal" },
-    { icon: Heart, label: "Heart Rate", value: metrics.restingHeartRateBpm == null ? "--" : String(Math.round(metrics.restingHeartRateBpm)), sub: "bpm resting" },
-    { icon: Moon, label: "Sleep", value: metrics.sleepHours == null ? "--" : Number(metrics.sleepHours).toFixed(1), sub: "hrs" },
-    { icon: Zap, label: "Steps", value: metrics.steps == null ? "--" : Number(metrics.steps).toLocaleString(), sub: health?.capturedAt ? `Synced ${new Date(health.capturedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Connect a device" }
-  ];
   const utility = (type: string) => navigation.push("Utility", { type });
   const programKey = subscription?.programKey || "wellness";
   const programNames: Record<string, string> = { pcos: "PCOS Reversal", metabolic: "Metabolic Reset", metabolic_reset: "Metabolic Reset", diabetes: "Diabetes Care", beauty: "Beauty From Within", autoimmune: "Autoimmune Support", wellness: "Everyday Wellness" };
@@ -103,15 +87,7 @@ export function HomeScreen({ navigation }: any) {
     {loadError ? <Card style={s.notice}><View style={s.iconTitle}><AlertCircle color={colors.gold} size={20} /><Text selectable style={s.cardTitle}>Dashboard partially updated</Text></View><Muted>{loadError}</Muted><Pressable accessibilityRole="button" onPress={() => loadDashboard()} style={s.retry}><RefreshCw color={colors.primary} size={16} /><Text style={s.add}>Try again</Text></Pressable></Card> : null}
     <GlassCard contentStyle={{ gap: 14 }}><View style={s.row}><View style={{ flex: 1 }}><Muted>TODAY</Muted><Text selectable style={s.sectionTitle}>Your next best actions</Text></View><Text selectable style={s.date}>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</Text></View>{todayActions.map(item => <Pressable key={item.title} accessibilityRole="button" onPress={item.action} style={({ pressed }) => [s.todayRow, pressed && { opacity: .7 }]}><CheckCircle2 color={colors.green} size={21} /><View style={{ flex: 1 }}><Text selectable style={s.todayTitle}>{item.title}</Text><Muted>{item.detail}</Muted></View><ChevronRight color={colors.muted} size={20} /></Pressable>)}</GlassCard>
     {setupDone < setup.length ? <Card><View style={s.row}><View style={{ flex: 1 }}><Text selectable style={s.cardTitle}>Set up your Yuktha experience</Text><Muted>{setupDone} of {setup.length} completed</Muted></View><Text selectable style={s.setupCount}>{Math.round(setupDone / setup.length * 100)}%</Text></View><View style={s.progress}><View style={[s.progressFill, { width: `${setupDone / setup.length * 100}%` }]} /></View>{setup.map(item => <Pressable key={item.label} accessibilityRole="button" onPress={item.action} style={s.setupRow}>{item.done ? <CheckCircle2 color={colors.green} size={20} /> : <Circle color={colors.faint} size={20} />}<Text selectable style={[s.setupText, item.done && s.done]}>{item.label}</Text><ChevronRight color={colors.faint} size={18} /></Pressable>)}</Card> : null}
-    <GlassCard contentStyle={s.row}><View style={s.healthCopy}><Muted>CONNECTED HEALTH</Muted><Text selectable style={s.score}>{score == null ? "No score yet" : `${score} / 100`}</Text><Text selectable style={s.good}>{status === "waiting" ? "Connect Apple Health or Health Connect" : status === "stable" ? "No threshold alerts in the latest sync" : "Review your latest health notification"}</Text><Muted>{score == null ? "A score appears only when sufficient connected-health data is available." : "Based on your latest connected-health analysis. Tap Devices to review source data."}</Muted></View>{score != null ? <View style={s.ring}><Text selectable style={s.ringText}>{score}</Text></View> : null}</GlassCard>
-    <View style={s.grid}>{stats.map(({ icon: Icon, ...x }) => <Card key={x.label} style={s.stat}><Icon size={16} color={colors.rose} /><Muted>{x.label}</Muted><Text style={s.statValue}>{x.value}</Text><Text style={s.date}>{x.sub}</Text></Card>)}</View>
-    <GlassCard><View style={s.iconTitle}><Sparkles color={colors.gold} size={18} /><Text selectable style={s.cardTitle}>Why you’re seeing this</Text></View><Muted>{insight.nextActions?.[0] || insight.recommendation}</Muted><Text selectable style={s.disclaimer}>Based on your program and available wellness data. Educational guidance only—not a diagnosis.</Text></GlassCard>
-    <Card><Text selectable style={s.cardTitle}>Smart app features included</Text><Muted>Assessment reports, meal analysis, lifestyle advice, dashboard intelligence and periodic vital insights are available with your Yuktha account. Product purchases do not unlock digital features.</Muted></Card>
-    <Pressable onPress={() => navigation.push("AIAssistant", { programKey })}><GlassCard><View style={s.iconTitle}><Sparkles color={colors.gold} /><Text style={s.cardTitle}>AI health insight</Text></View><Muted>{insight.recommendation}</Muted></GlassCard></Pressable>
-    {guidance ? <GlassCard><View style={s.iconTitle}><ClipboardList color={colors.primary} /><Text style={s.cardTitle}>Today&apos;s personalized plan</Text></View><Muted>{guidance.summary}</Muted><Text style={s.guidanceTitle}>Meal idea</Text><Muted>{guidance.mealPlan?.breakfast?.[0] || "Open your plan for meal guidance."}</Muted><Text style={s.guidanceTitle}>Activity</Text><Muted>{guidance.activityPlan?.[0] ? `${guidance.activityPlan[0].title} · ${guidance.activityPlan[0].durationMinutes} min · ${guidance.activityPlan[0].intensity}` : "Activity guidance will appear after health sync."}</Muted><Text style={s.disclaimer}>{guidance.disclaimer}</Text></GlassCard> : null}
-    {subscription ? <Card><Text style={s.cardTitle}>Product bundle status</Text><Muted>Reminder adherence: {dashboardAdherence?.adherencePct ?? 0}%</Muted><Muted>{nextAppointment ? `Next consult: ${new Date(nextAppointment.scheduledAt).toLocaleString()}` : "No upcoming consultation"}</Muted><Muted>Digital reports, assessments and tracking remain available independently of this purchase.</Muted></Card> : null}
     {!subscription && recommendedPrograms.length ? <View><Text style={s.cardTitle}>Recommended programs</Text>{recommendedPrograms.map(item => <Pressable key={item._id} onPress={() => navigation.push("ProgramLanding", { programKey: item.key })}><Card><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.tagline}</Muted></Card></Pressable>)}</View> : null}
-    {recommendedProducts.length ? <View><Text style={s.cardTitle}>Recommended from the store</Text>{recommendedProducts.map(item => <Pressable key={item._id} onPress={() => navigation.push("ProductDetail", { item })}><Card><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text></Card></Pressable>)}</View> : null}
     <View style={s.quickGrid}>
       <Quick icon={ClipboardList} label="Tests" onPress={() => navigation.navigate("Tests")} />
       <Quick icon={Stethoscope} label="Experts" onPress={() => navigation.navigate("Experts")} />
@@ -146,7 +122,6 @@ export function TrackScreen({ navigation }: any) {
   const [reminders, setReminders] = useState<any[]>([]);
   const [adherence, setAdherence] = useState<any>(null);
   const [today, setToday] = useState<Record<string, string>>({});
-  const [effort, setEffort] = useState<Record<string, "minimum" | "target" | "stretch">>({});
   const localDate = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
   const load = async () => {
     try {
@@ -166,14 +141,14 @@ export function TrackScreen({ navigation }: any) {
     }
   };
   useEffect(() => { const unsubscribe = navigation.addListener("focus", () => void load()); return unsubscribe; }, [navigation]);
-  const checkIn = async (item: any, scheduledTime: string, status: "done" | "taken" | "skipped" | "snoozed", skipReason?: string) => {
+  const checkIn = async (item: any, scheduledTime: string, status: "done" | "taken" | "skipped" | "snoozed", skipReason?: string, effortLevel?: "minimum" | "target" | "stretch") => {
     const key = `${item._id}@${scheduledTime}`;
     try {
       await api.post(`/tracking/reminders/${item._id}/check-in`, {
         status,
         occurrenceKey: scheduledTime,
         scheduledTime,
-        ...(status === "done" && { effortLevel: effort[key] || "target" }),
+        ...(status === "done" && { effortLevel: effortLevel || "target" }),
         ...(skipReason && { skipReason }),
         ...(status === "snoozed" && { snoozedUntil: new Date(Date.now() + 15 * 60_000).toISOString() })
       });
@@ -197,10 +172,24 @@ export function TrackScreen({ navigation }: any) {
     { text: "Didn’t feel safe", style: "destructive", onPress: () => void reportUnsafe(item, time) },
     { text: "Cancel", style: "cancel" }
   ]);
+  const complete = (item: any, time: string) => {
+    const hasLevels = item.category !== "treatment" && (item.actionMinimum || item.actionTarget || item.actionStretch);
+    if (!hasLevels) return void checkIn(item, time, item.category === "treatment" ? "taken" : "done");
+    const levels = (["minimum", "target", "stretch"] as const).filter(level => item[`action${level[0].toUpperCase()}${level.slice(1)}`]);
+    Alert.alert("How did it go?", "Choose the level you completed.", [
+      ...levels.map(level => ({ text: level[0].toUpperCase() + level.slice(1), onPress: () => void checkIn(item, time, "done", undefined, level) })),
+      { text: "Cancel", style: "cancel" }
+    ]);
+  };
+  const moreActions = (item: any, time: string) => Alert.alert(item.title || item.supplementName || "Reminder", undefined, [
+    { text: "Snooze 15 minutes", onPress: () => void checkIn(item, time, "snoozed") },
+    { text: "Skip", onPress: () => skip(item, time) },
+    { text: "Manage reminder", onPress: () => navigation.getParent()?.navigate("Utility", { type: "reminder-edit", reminder: item }) },
+    { text: "Cancel", style: "cancel" }
+  ]);
   return <Screen><SafeAreaView style={{ flex: 1 }}>
-    <View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Daily rhythm</Title><Muted>Lifestyle, nutrition, treatment and monitoring</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Add reminder" hitSlop={12} onPress={() => navigation.getParent()?.navigate("AddReminder")}><Text style={s.add}>+ Add</Text></Pressable></View>
-    {adherence ? <View style={{ paddingHorizontal: spacing.lg }}><GlassCard><View style={s.iconTitle}><Activity color={colors.green} /><Text selectable style={s.cardTitle}>{adherence.adherencePct}% consistency</Text></View><Muted>{adherence.completed || 0} of {adherence.scheduled || 0} eligible occurrences completed in {adherence.days} days</Muted></GlassCard></View> : null}
-    <View style={s.quickGridPadded}><Quick icon={ClipboardList} label="Symptoms" onPress={() => navigation.getParent()?.navigate("Utility", { type: "symptoms" })} /><Quick icon={Camera} label="Food AI" onPress={() => navigation.getParent()?.navigate("Utility", { type: "camera" })} /></View>
+    <View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Today’s tasks</Title><Muted>Complete what matters today.</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Add reminder" hitSlop={12} onPress={() => navigation.getParent()?.navigate("AddReminder")}><Text style={s.add}>+ Add</Text></Pressable></View>
+    {adherence ? <View style={s.adherenceSummary}><Activity color={colors.green} size={18} /><Text selectable style={s.adherenceText}>{adherence.completed || 0} of {adherence.scheduled || 0} complete</Text><Text selectable style={s.date}>{adherence.adherencePct}% consistency</Text></View> : null}
     <FlatList contentInsetAdjustmentBehavior="automatic" data={reminders} keyExtractor={item => item._id} contentContainerStyle={s.list}
       ListEmptyComponent={<Card><Text selectable style={s.cardTitle}>No reminders yet</Text><Muted>Add one small, realistic action to begin your routine.</Muted></Card>}
       renderItem={({ item }) => <Card>
@@ -210,18 +199,15 @@ export function TrackScreen({ navigation }: any) {
         {(item.timesOfDay || []).map((time: string) => {
           const key = `${item._id}@${time}`;
           const status = today[key];
-          const hasLevels = item.actionMinimum || item.actionTarget || item.actionStretch;
+          const completed = status === "done" || status === "taken";
           return <View key={time} style={s.occurrence}>
             <View style={s.row}><Text selectable style={s.occurrenceTime}>{time}</Text><Text selectable style={s.date}>{status ? status.replaceAll("_", " ") : "Pending"}</Text></View>
-            {hasLevels && item.category !== "treatment" ? <View style={s.effortRow}>{(["minimum", "target", "stretch"] as const).map(level => item[`action${level[0].toUpperCase()}${level.slice(1)}`] ? <Pressable key={level} accessibilityRole="button" onPress={() => setEffort(current => ({ ...current, [key]: level }))} style={[s.effortPill, (effort[key] || "target") === level && s.effortPillActive]}><Text style={s.effortText}>{level}</Text></Pressable> : null)}</View> : null}
             <View style={s.occurrenceActions}>
-              <Pressable accessibilityRole="button" onPress={() => checkIn(item, time, item.category === "treatment" ? "taken" : "done")}><Text style={s.add}>{status === "done" || status === "taken" ? "Completed" : "Complete"}</Text></Pressable>
-              <Pressable accessibilityRole="button" onPress={() => checkIn(item, time, "snoozed")}><Text style={s.add}>Snooze 15m</Text></Pressable>
-              <Pressable accessibilityRole="button" onPress={() => skip(item, time)}><Text style={s.add}>Skip</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={completed} onPress={() => complete(item, time)} style={[s.completeButton, completed && s.completeButtonDone]}><Text style={[s.completeButtonText, completed && s.completeButtonTextDone]}>{completed ? "Completed" : "Complete"}</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={`More options for ${item.title || item.supplementName}`} onPress={() => moreActions(item, time)} style={s.moreButton}><Text style={s.moreButtonText}>•••</Text></Pressable>
             </View>
           </View>;
         })}
-        <Pressable accessibilityRole="button" onPress={() => navigation.getParent()?.navigate("Utility", { type: "reminder-edit", reminder: item })}><Text style={s.add}>Manage reminder</Text></Pressable>
       </Card>}
     />
   </SafeAreaView></Screen>;
@@ -262,7 +248,6 @@ const s = StyleSheet.create({
   price: { color: colors.primary, fontSize: 18, fontWeight: "800", marginTop: 10 },
   add: { color: colors.primary, fontWeight: "900", marginTop: 8 },
   quickGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  quickGridPadded: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingHorizontal: spacing.lg },
   quick: { flexGrow: 1, flexBasis: "44%", minHeight: 70, padding: spacing.md, gap: 8, borderRadius: radius.md, borderWidth: 1.5, borderColor: colors.border, backgroundColor: colors.card, alignItems: "center", justifyContent: "center" },
   quickText: { color: colors.text, fontWeight: "800", textAlign: "center" }
   ,restockHeader: { gap: 12, marginBottom: 12 }
@@ -271,7 +256,15 @@ const s = StyleSheet.create({
   ,disclaimer: { color: colors.faint, fontSize: 10, marginTop: 12 }
   ,occurrence: { gap: 10, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.divider }
   ,occurrenceTime: { color: colors.text, fontSize: 16, fontWeight: "900", fontVariant: ["tabular-nums"] }
-  ,occurrenceActions: { flexDirection: "row", flexWrap: "wrap", gap: 18, alignItems: "center" }
+  ,adherenceSummary: { marginHorizontal: spacing.lg, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 8, borderBottomWidth: 1, borderBottomColor: colors.divider }
+  ,adherenceText: { color: colors.text, flex: 1, fontSize: 14, fontWeight: "800" }
+  ,occurrenceActions: { flexDirection: "row", alignItems: "center", gap: 10 }
+  ,completeButton: { flex: 1, minHeight: 42, borderRadius: radius.sm, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center", paddingHorizontal: spacing.md }
+  ,completeButtonDone: { backgroundColor: `${colors.green}1F`, borderWidth: 1, borderColor: `${colors.green}70` }
+  ,completeButtonText: { color: "white", fontWeight: "900" }
+  ,completeButtonTextDone: { color: colors.green }
+  ,moreButton: { width: 42, minHeight: 42, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, alignItems: "center", justifyContent: "center" }
+  ,moreButtonText: { color: colors.primary, fontSize: 18, fontWeight: "900", marginTop: -5 }
   ,effortRow: { flexDirection: "row", gap: 8 }
   ,effortPill: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }
   ,effortPillActive: { borderColor: colors.green, backgroundColor: `${colors.green}1F` }

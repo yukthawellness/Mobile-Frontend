@@ -1,4 +1,4 @@
-export async function enablePeriodicHealthSync() {
+export async function enablePeriodicHealthSync(_options?: { background?: boolean }) {
   return false;
 }
 

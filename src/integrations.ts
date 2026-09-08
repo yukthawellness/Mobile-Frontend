@@ -120,20 +120,32 @@ export async function connectNativeHealthSource() {
     const healthConnect = await import("react-native-health-connect");
     const initialized = await (healthConnect as any).initialize();
     if (!initialized) return { ok: false, status: "Google Health Connect is not available on this device." };
-    await (healthConnect as any).requestPermission([
+    const requestedPermissions = [
       { accessType: "read", recordType: "Steps" },
       { accessType: "read", recordType: "HeartRate" },
       { accessType: "read", recordType: "SleepSession" },
-      { accessType: "read", recordType: "Weight" }
-      ,{ accessType: "read", recordType: "RestingHeartRate" }
-      ,{ accessType: "read", recordType: "ActiveCaloriesBurned" }
-      ,{ accessType: "read", recordType: "BloodGlucose" }
-      ,{ accessType: "read", recordType: "BloodPressure" }
-      ,{ accessType: "read", recordType: "BackgroundAccessPermission" }
-    ]);
-    await enablePeriodicHealthSync();
+      { accessType: "read", recordType: "Weight" },
+      { accessType: "read", recordType: "RestingHeartRate" },
+      { accessType: "read", recordType: "ActiveCaloriesBurned" },
+      { accessType: "read", recordType: "BloodGlucose" },
+      { accessType: "read", recordType: "BloodPressure" },
+      { accessType: "read", recordType: "BackgroundAccessPermission" }
+    ];
+    const granted = await (healthConnect as any).requestPermission(requestedPermissions);
+    const grantedTypes = new Set((granted || []).map((permission: { recordType?: string }) => permission.recordType));
+    const hasHealthDataPermission = requestedPermissions
+      .filter(permission => permission.recordType !== "BackgroundAccessPermission")
+      .some(permission => grantedTypes.has(permission.recordType));
+    if (!hasHealthDataPermission) return { ok: false, status: "No Health Connect data permission was granted. Choose at least one metric to connect Samsung Health or another Health Connect source." };
+    const backgroundGranted = grantedTypes.has("BackgroundAccessPermission");
+    await enablePeriodicHealthSync({ background: backgroundGranted });
     await syncHealthData();
-    return { ok: true, status: "Health Connect connected and periodic sync enabled." };
+    return {
+      ok: true,
+      status: backgroundGranted
+        ? "Health Connect connected and background sync enabled."
+        : "Health Connect connected. Background access was not granted, so Yuktha syncs while the app is active."
+    };
   }
 
   return { ok: false, status: "Wearable sync needs iOS or Android." };
