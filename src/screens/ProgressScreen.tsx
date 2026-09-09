@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, RefreshControl, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, RefreshControl, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../components/Typography";
 import { Brain, Droplets, Flame, Footprints, Pill, RefreshCw } from "lucide-react-native";
 import { api } from "../api";
 import { demoProgress } from "../demoData";

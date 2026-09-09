@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Alert, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, SafeAreaView, ScrollView, View } from "react-native";
+import { Text } from "../../components/Typography";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { CheckCircle2, Package, Sparkles, Truck } from "lucide-react-native";

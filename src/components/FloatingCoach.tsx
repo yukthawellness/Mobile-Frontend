@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../components/Typography";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bot, FileText, HeartPulse, MessageCircleQuestion, Sparkles, X } from "lucide-react-native";
 import { colors, radius } from "../theme";

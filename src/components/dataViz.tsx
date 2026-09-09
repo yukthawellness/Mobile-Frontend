@@ -1,5 +1,6 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, View } from "react-native";
+import { Text } from "../components/Typography";
 import Svg, { Circle, Polygon, Polyline } from "react-native-svg";
 import { colors, radius } from "../theme";
 

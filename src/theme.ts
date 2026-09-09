@@ -1,3 +1,13 @@
+import { Platform } from "react-native";
+
+export const typography = {
+  fontFamily: Platform.select({
+    ios: "System",
+    android: "sans-serif",
+    default: 'Arial, Helvetica, sans-serif'
+  })
+};
+
 export const colors = {
   bgDeep: "#FFFFFF",
   bg: "#F6F7FA",

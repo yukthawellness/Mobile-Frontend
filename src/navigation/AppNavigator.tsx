@@ -7,7 +7,7 @@ import { ClipboardList, HeartPulse, Home, ListChecks, ShoppingBag, User } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth";
 import { FloatingCoach } from "../components/FloatingCoach";
-import { colors } from "../theme";
+import { colors, typography } from "../theme";
 
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
@@ -66,7 +66,7 @@ const mediaAndSharingScreens = {
 function MainTabs({ navigation }: { navigation: any }) {
   const insets = useSafeAreaInsets();
   return <View style={{ flex: 1 }}>
-    <Tabs.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { fontSize: 10, fontWeight: "700", lineHeight: 13 }, tabBarStyle: { position: "absolute", backgroundColor: "rgba(255,255,255,.96)", borderTopColor: colors.divider, height: 64 + insets.bottom, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 8) } }}>
+    <Tabs.Navigator screenOptions={{ headerShown: false, tabBarActiveTintColor: colors.primary, tabBarInactiveTintColor: colors.muted, tabBarLabelStyle: { ...typography, fontSize: 10, fontWeight: "700", lineHeight: 13 }, tabBarStyle: { position: "absolute", backgroundColor: "rgba(255,255,255,.96)", borderTopColor: colors.divider, height: 64 + insets.bottom, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 8) } }}>
       <Tabs.Screen name="Home" getComponent={mainScreens.home} options={{ tabBarIcon: ({ color, size }) => <Home color={color} size={size} /> }} />
       <Tabs.Screen name="Track" getComponent={mainScreens.track} options={{ tabBarIcon: ({ color, size }) => <ClipboardList color={color} size={size} /> }} />
       <Tabs.Screen name="Store" getComponent={mainScreens.store} options={{ tabBarIcon: ({ color, size }) => <ShoppingBag color={color} size={size} /> }} />

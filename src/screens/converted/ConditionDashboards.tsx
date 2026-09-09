@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../components/Typography";
 import { Flame, Flower2, HeartPulse, ShieldAlert, Sparkles, Waves } from "lucide-react-native";
 import { api } from "../../api";
 import { Card, GlassCard, Muted, Screen } from "../../components";

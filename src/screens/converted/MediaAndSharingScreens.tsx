@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
-import { Alert, Pressable, SafeAreaView, ScrollView, Text, View } from "react-native";
+import { Alert, Pressable, SafeAreaView, ScrollView, View } from "react-native";
+import { Text } from "../../components/Typography";
 import { Heart, Moon, Pause, Play, RotateCcw, ShieldCheck, Star, Wind } from "lucide-react-native";
 import { api } from "../../api";
 import { Badge, Button, Card, Field, Muted, Screen } from "../../components";

@@ -1,5 +1,6 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../../components/Typography";
 import {
   Activity, Bot, Droplets, FlaskConical, HeartPulse, Moon, Pill, Salad, Sparkles, TrendingUp
 } from "lucide-react-native";

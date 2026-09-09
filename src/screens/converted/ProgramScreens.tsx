@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../../components/Typography";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { Activity, Bot, Check, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, CreditCard, Edit3, FileUp, FlaskConical, Info, LayoutDashboard, Save, ShieldCheck, Target, Trash2, TriangleAlert, TrendingUp } from "lucide-react-native";

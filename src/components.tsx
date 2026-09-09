@@ -1,5 +1,6 @@
 import React, { PropsWithChildren } from "react";
-import { Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, TextInputProps, View, ViewProps, ViewStyle } from "react-native";
+import { Platform, Pressable, StyleProp, StyleSheet, TextInputProps, View, ViewProps, ViewStyle } from "react-native";
+import { Text, TextInput } from "./components/Typography";
 import { LinearGradient } from "expo-linear-gradient";
 import { colors, radius, spacing } from "./theme";
 

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Modal, Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, SafeAreaView, StyleSheet, View } from "react-native";
+import { Text } from "../../components/Typography";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import { Check, ChevronLeft } from "lucide-react-native";
 import { api } from "../../api";

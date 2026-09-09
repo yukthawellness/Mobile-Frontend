@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, Share, StyleSheet, Switch, Text, View } from "react-native";
+import { Alert, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
+import { Text } from "../../components/Typography";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";

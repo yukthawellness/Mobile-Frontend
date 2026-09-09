@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../components/Typography";
 import { Bell, Camera, Check, ChevronLeft, Droplets, HeartPulse, Lock, Minus, Plus, Shield, Sparkles } from "lucide-react-native";
 import { api } from "../api";
 import { useAuth } from "../auth";

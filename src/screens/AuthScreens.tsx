@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
+import { Text } from "../components/Typography";
 import { Heart, Lock, Mail } from "lucide-react-native";
 import { api } from "../api";
 import { Button, Field, GlassCard, Muted, Screen, Title } from "../components";

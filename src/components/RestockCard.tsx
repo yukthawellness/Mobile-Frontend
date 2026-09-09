@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, StyleSheet, View } from "react-native";
+import { Text } from "../components/Typography";
 import { Package, RefreshCw } from "lucide-react-native";
 import { api } from "../api";
 import { Badge, GlassCard, Muted } from "../components";
