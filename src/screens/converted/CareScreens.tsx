@@ -472,6 +472,7 @@ function CheckoutScreen({ navigation, route }: NavProps) {
   const amountInInr = Number(params.amountInInr || params.plan?.priceInInr || 1999);
   const [status, setStatus] = useState("Ready to create payment order");
   const [address, setAddress] = useState("");
+  const checkoutKey = useRef(`mobile-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
   const { checkout, busy, create, close } = useRazorpayOrder();
 
   const handleMessage = async (event: WebViewMessageEvent) => {
@@ -482,7 +483,12 @@ function CheckoutScreen({ navigation, route }: NavProps) {
       if (result.status !== "success") return;
       close();
       const verified = result.verified;
-      const message = verified.bundleSubscription ? "Payment verified. Your physical bundle order is confirmed for fulfilment." : verified.consultation ? "Payment verified. Your private 1:1 consultation is confirmed." : "Payment verified. Your order is confirmed.";
+      if (verified.fulfillmentPending || verified.order?.fulfillmentStatus === "refund_required") {
+        setStatus("Payment received, but this reservation could not be fulfilled. A refund has been requested; contact support with your order ID for updates.");
+        Alert.alert("Refund requested", "The reservation expired or became unavailable. Your order has been recorded for a refund.");
+        return;
+      }
+      const message = verified.order?.source === "physical_bundle" ? "Payment verified. Your physical bundle order is confirmed for fulfilment." : verified.order?.source === "consultation" ? "Payment verified. Your private 1:1 consultation is confirmed." : "Payment verified. Your order is confirmed.";
       setStatus(message);
       if (params.plan) navigation.replace("PaymentConfirmation", { plan: params.plan, verified, themeKey: params.programKey || params.plan?.programKey });
     } catch (error) {
@@ -494,7 +500,7 @@ function CheckoutScreen({ navigation, route }: NavProps) {
   const pay = async () => {
     try {
       const items = (params.items || []).map((entry: any) => ({ productId: String(entry.productId?._id || entry.productId || entry._id), qty: Number(entry.qty || 1) }));
-      await create({ source: params.appointment ? "consultation" : params.plan ? "physical_bundle" : "store", planId: params.plan?._id, appointmentId: params.appointment?._id, items, deliveryAddress: params.appointment ? undefined : address, notes: { mobile: "true" } });
+      await create({ checkoutKey: checkoutKey.current, source: params.appointment ? "consultation" : params.plan ? "physical_bundle" : "store", planId: params.plan?._id, appointmentId: params.appointment?._id, items, deliveryAddress: params.appointment ? undefined : address, notes: { mobile: "true" } });
       setStatus("Secure checkout opened.");
     } catch (e) {
       setStatus((e as any)?.description || (e as Error).message || "Payment was not completed.");
@@ -517,15 +523,27 @@ export function DetailScreen({ navigation, route }: NavProps) {
   const item: any = route?.params?.item || {};
   const isExpert = !!item.consultationFeeInInr;
   const isTest = !!item.turnaroundHours;
+  const [expertSlots, setExpertSlots] = useState<{ scheduledAt: string; endsAt: string }[]>([]);
+  const [selectedSlot, setSelectedSlot] = useState("");
+  const [slotsError, setSlotsError] = useState("");
+  const [booking, setBooking] = useState(false);
+  useEffect(() => {
+    if (!isExpert || !item._id) return;
+    let active = true;
+    api.getFresh<{ slots: { scheduledAt: string; endsAt: string }[] }>(`/telehealth/experts/${item._id}/slots`).then(data => {
+      if (active) { setExpertSlots(data.slots); setSelectedSlot(data.slots[0]?.scheduledAt || ""); }
+    }).catch(() => { if (active) setSlotsError("Available times could not be loaded. Please reopen this expert to retry."); });
+    return () => { active = false; };
+  }, [item._id, isExpert]);
   const [concern, setConcern] = useState("");
   const [status, setStatus] = useState("");
   const dates = [1, 2, 3, 4, 5].map(offset => { const date = new Date(Date.now() + offset * 86400000); date.setHours(0, 0, 0, 0); return date; });
   const [selectedDate, setSelectedDate] = useState(dates[0].toISOString());
   const [selectedTime, setSelectedTime] = useState("10:00");
-  const scheduledAt = new Date(selectedDate); const [hours, minutes] = selectedTime.split(":").map(Number); scheduledAt.setHours(hours, minutes, 0, 0);
-  const book = async () => { try { if (isExpert) { const appointment = await api.post<any>("/telehealth/appointments", { expertId: item._id, scheduledAt: scheduledAt.toISOString(), concern }); if (appointment.status === "confirmed" && appointment.paymentSource === "bundle_credit") { setStatus(`Confirmed with a bundle consultation credit for ${scheduledAt.toLocaleString()}`); return; } navigation.push("Utility", { type: "checkout", appointment, amountInInr: appointment.feeInInr }); return; } await api.post(`/diagnostics/tests/${item._id}/bookings`, { scheduledAt: scheduledAt.toISOString(), collectionType: "home", address: "Saved profile address" }); setStatus(`Booked for ${scheduledAt.toLocaleString()}`); } catch (error) { Alert.alert("Booking failed", (error as Error).message); } };
+  const scheduledAt = new Date(isExpert ? selectedSlot : selectedDate); const [hours, minutes] = selectedTime.split(":").map(Number); if (!isExpert) scheduledAt.setHours(hours, minutes, 0, 0);
+  const book = async () => { if (booking) return; setBooking(true); try { if (isExpert) { const appointment = await api.post<any>("/telehealth/appointments", { expertId: item._id, scheduledAt: scheduledAt.toISOString(), concern }); if (appointment.status === "confirmed" && appointment.paymentSource === "bundle_credit") { setStatus(`Confirmed with a bundle consultation credit for ${scheduledAt.toLocaleString()}`); return; } navigation.push("Utility", { type: "checkout", appointment, amountInInr: appointment.feeInInr }); return; } await api.post(`/diagnostics/tests/${item._id}/bookings`, { scheduledAt: scheduledAt.toISOString(), collectionType: "home", address: "Saved profile address" }); setStatus(`Booked for ${scheduledAt.toLocaleString()}`); } catch (error) { Alert.alert("Booking failed", (error as Error).message); } finally { setBooking(false); } };
   const heroImage = item.images?.[0] || item.avatarUrl;
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title={item.name || "Detail"} />{heroImage ? <Image source={{ uri: heroImage }} style={{ width: "100%", height: 200, borderRadius: 20 }} resizeMode="cover" /> : null}<Card><Text style={s.big}>{item.name || "Native detail"}</Text><Muted>{item.description || item.tagline || item.bioQuote || "Details are ready."}</Muted>{item.priceInInr ? <Text style={s.price}>Rs {item.priceInInr}</Text> : null}{isExpert ? <><Text style={s.price}>Rs {item.consultationFeeInInr}</Text><Muted>Fee for a private real-time 1:1 consultation. Payment does not unlock digital app features.</Muted></> : null}</Card>{isExpert || isTest ? <><Text style={s.cardTitle}>Select date</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{dates.map(date => <Pressable key={date.toISOString()} onPress={() => setSelectedDate(date.toISOString())}><Badge label={date.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })} tone={selectedDate === date.toISOString() ? "rose" : "green"} /></Pressable>)}</View><Text style={s.cardTitle}>Available times</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{["09:00", "10:00", "11:30", "14:00", "16:30"].map(time => <Pressable key={time} onPress={() => setSelectedTime(time)}><Badge label={time} tone={selectedTime === time ? "rose" : "green"} /></Pressable>)}</View></> : null}{isExpert ? <Field value={concern} onChangeText={setConcern} placeholder="What would you like help with?" /> : null}{isExpert || isTest ? <Button title={isExpert ? "Continue to Consultation Payment" : "Confirm Home Collection"} onPress={book} /> : <Button title="Continue to Checkout" onPress={() => navigation.push("StoreCheckout", { amountInInr: item.priceInInr || 899, items: [{ productId: item._id, qty: 1 }] })} />}{status ? <Card><Text style={s.cardTitle}>{status}</Text></Card> : null}{isExpert ? <Button title="View My Appointments" onPress={() => navigation.push("Utility", { type: "appointments" })} /> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title={item.name || "Detail"} />{heroImage ? <Image source={{ uri: heroImage }} style={{ width: "100%", height: 200, borderRadius: 20 }} resizeMode="cover" /> : null}<Card><Text style={s.big}>{item.name || "Native detail"}</Text><Muted>{item.description || item.tagline || item.bioQuote || "Details are ready."}</Muted>{item.priceInInr ? <Text style={s.price}>Rs {item.priceInInr}</Text> : null}{isExpert ? <><Text style={s.price}>Rs {item.consultationFeeInInr}</Text><Muted>Fee for a private real-time 1:1 consultation. Payment does not unlock digital app features.</Muted></> : null}</Card>{isExpert ? <><Text style={s.cardTitle}>Available consultation times</Text><Muted>Times are shown in your local timezone. Free cancellation is available until {item.cancellationRefundHours ?? 12} hours before the session.</Muted>{slotsError ? <Muted>{slotsError}</Muted> : !expertSlots.length ? <Muted>No consultation times are currently available.</Muted> : null}<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{expertSlots.map(slot => <Pressable key={slot.scheduledAt} onPress={() => setSelectedSlot(slot.scheduledAt)}><Badge label={new Date(slot.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} tone={selectedSlot === slot.scheduledAt ? "rose" : "green"} /></Pressable>)}</View></> : null}{isTest ? <><Text style={s.cardTitle}>Select date</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{dates.map(date => <Pressable key={date.toISOString()} onPress={() => setSelectedDate(date.toISOString())}><Badge label={date.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })} tone={selectedDate === date.toISOString() ? "rose" : "green"} /></Pressable>)}</View><Text style={s.cardTitle}>Available times</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{["09:00", "10:00", "11:30", "14:00", "16:30"].map(time => <Pressable key={time} onPress={() => setSelectedTime(time)}><Badge label={time} tone={selectedTime === time ? "rose" : "green"} /></Pressable>)}</View></> : null}{isExpert ? <Field value={concern} onChangeText={setConcern} placeholder="What would you like help with?" /> : null}{isExpert || isTest ? <Button title={booking ? "Booking..." : isExpert ? "Continue to Consultation Payment" : "Confirm Home Collection"} onPress={book} disabled={booking || (isExpert && !selectedSlot)} /> : <Button title="Continue to Checkout" onPress={() => navigation.push("StoreCheckout", { amountInInr: item.priceInInr || 899, items: [{ productId: item._id, qty: 1 }] })} />}{status ? <Card><Text style={s.cardTitle}>{status}</Text></Card> : null}{isExpert ? <Button title="View My Appointments" onPress={() => navigation.push("Utility", { type: "appointments" })} /> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 export function DevicePairingScreen({ navigation }: NavProps) {
@@ -810,7 +828,7 @@ function DataControlsScreen({ navigation }: NavProps) {
   const [deletingHealthData, setDeletingHealthData] = useState(false);
   const healthConsent = (user as any)?.consents?.find((consent: any) => consent.documentKey === "health_data_terms");
   const exportData = async () => { try { const payload = await api.get("/users/me/export"); const uri = `${FileSystem.cacheDirectory}yuktha-data-export-${Date.now()}.json`; await FileSystem.writeAsStringAsync(uri, JSON.stringify(payload, null, 2)); setData(payload); if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "application/json", dialogTitle: "Save Yuktha data export" }); else Alert.alert("Export prepared", uri); } catch (error) { Alert.alert("Export unavailable", (error as Error).message); } };
-  const confirmDelete = () => Alert.alert("Delete account?", "This disables the account and removes active sign-in tokens.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: async () => { await api.delete("/users/me"); await logout(); } }]);
+  const confirmDelete = () => Alert.alert("Delete account?", "This disables the account and removes active sign-in tokens.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: async () => { try { await api.delete("/users/me"); await logout(); } catch (error) { Alert.alert("Could not request deletion", (error as Error).message); } } }]);
   const confirmDeleteHealthData = () => Alert.alert(
     "Delete imported health data?",
     "This permanently removes imported Apple Health, Health Connect, Google Health and Oura snapshots. Connected cloud providers will also be disconnected.",

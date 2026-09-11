@@ -1,4 +1,4 @@
-import { colors } from "../../theme";
+import { colors } from "../../colors";
 
 export type ProgramIconKey = "flower2" | "droplet" | "flame" | "shield" | "star" | "leaf";
 

@@ -54,9 +54,11 @@ for (const url of ["https://www.yuktha.com/privacy", "https://www.yuktha.com/shi
 }
 
 const careScreens = read("src/screens/converted/CareScreens.tsx");
-const apiClient = read("src/api.ts");
+const apiEntry = read("src/api.ts");
+const apiClient = read("src/apiClient.ts");
 assert.match(apiClient, /https:\/\/yuktha\.com\/api\/ask\/stream/, "The chatbot must use the approved Yuktha HTTPS endpoint");
 assert.match(apiClient, /Authorization: `Bearer \$\{accessToken\}`/, "The chatbot must send the signed-in member's bearer token");
+assert.match(apiEntry, /process\.env\.EXPO_PUBLIC_CHATBOT_URL/, "The release API entry must allow the approved chatbot URL to be configured");
 assert.match(careScreens, /sendChatbotMessage\(question\)/, "The AI assistant must use the Yuktha chatbot connection");
 assert.match(
   careScreens,
