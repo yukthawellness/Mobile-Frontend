@@ -10,4 +10,4 @@ const client = createApiClient({
   demoMode: process.env.EXPO_PUBLIC_DEMO_MODE === "true",
   demoOffline: process.env.EXPO_PUBLIC_DEMO_OFFLINE === "true" || !process.env.EXPO_PUBLIC_API_URL
 });
-export const { api, signOut, saveTokens, clearTokens, sendChatbotMessage, sessionGeneration } = client;
+export const { api, signOut, saveTokens, clearTokens, sendChatbotMessage, sessionGeneration, setHealthSyncOwner } = client;

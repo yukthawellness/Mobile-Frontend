@@ -387,8 +387,32 @@ function FoodAnalysisScreen({ navigation }: NavProps) {
 
 function MealHistoryScreen({ navigation }: NavProps) {
   const [meals, setMeals] = useState<any[]>([]);
-  useEffect(() => { api.get<any[]>("/tracking/meals").then(setMeals).catch(() => setMeals([])); }, []);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Snap Calories History" />{meals.map(meal => <Card key={meal._id}><View style={s.visualRow}><View style={s.visualIcon}><History color={colors.primary} size={20} /></View></View><Text style={s.cardTitle}>{meal.mealName || "Meal scan"}</Text><Text style={s.price}>{meal.aiAnalysis?.calories || "--"} kcal</Text><Muted>Protein {meal.aiAnalysis?.proteinG || 0}g - Carbs {meal.aiAnalysis?.carbsG || 0}g - Fat {meal.aiAnalysis?.fatG || 0}g - Fiber {meal.aiAnalysis?.fiberG || 0}g</Muted><Muted>Ingredients: {meal.mealName || "Not confirmed"}</Muted><Muted>{meal.capturedAt ? new Date(meal.capturedAt).toLocaleString() : "Saved meal"}</Muted></Card>)}{!meals.length ? <Card><Text style={s.cardTitle}>No saved meals</Text><Muted>Analyze a meal and save it to build your calorie history.</Muted></Card> : null}</ScrollView></SafeAreaView></Screen>;
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const pending = useRef(false);
+  const load = async (next: string | null = null) => {
+    if (pending.current) return;
+    pending.current = true;
+    setLoading(true);
+    setError("");
+    try {
+      const page = await api.getFresh<{ items: any[]; nextCursor: string | null }>(`/tracking/meals?paginated=true&limit=30${next ? `&cursor=${encodeURIComponent(next)}` : ""}`);
+      setMeals(previous => next ? [...previous, ...page.items.filter(item => !previous.some(row => row._id === item._id))] : page.items);
+      setCursor(page.nextCursor);
+    } catch (failure) { setError((failure as Error).message); }
+    finally { pending.current = false; setLoading(false); }
+  };
+  useEffect(() => { void load(); }, []);
+  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList
+    data={meals} keyExtractor={meal => meal._id} contentContainerStyle={s.content}
+    refreshing={loading && meals.length === 0} onRefresh={() => { void load(); }}
+    initialNumToRender={10} windowSize={7}
+    ListHeaderComponent={<Back navigation={navigation} title="Snap Calories History" />}
+    ListEmptyComponent={!loading && !error ? <Card><Text style={s.cardTitle}>No saved meals</Text><Muted>Analyze a meal and save it to build your calorie history.</Muted></Card> : null}
+    ListFooterComponent={<View style={{ gap: 12 }}>{error ? <Muted>{error}</Muted> : null}{loading ? <Muted>Loading meals...</Muted> : error ? <Button title="Try again" onPress={() => { void load(meals.length ? cursor : null); }} /> : cursor ? <Button title="Load more meals" onPress={() => { void load(cursor); }} /> : null}</View>}
+    renderItem={({ item: meal }) => <Card><Text style={s.cardTitle}>{meal.mealName || "Meal scan"}</Text><Text style={s.price}>{meal.aiAnalysis?.calories ?? "--"} kcal</Text><Muted>Protein {meal.aiAnalysis?.proteinG || 0}g - Carbs {meal.aiAnalysis?.carbsG || 0}g - Fat {meal.aiAnalysis?.fatG || 0}g - Fiber {meal.aiAnalysis?.fiberG || 0}g</Muted><Muted>Ingredients: {meal.mealName || "Not confirmed"}</Muted><Muted>{meal.capturedAt ? new Date(meal.capturedAt).toLocaleString() : "Saved meal"}</Muted></Card>}
+  /></SafeAreaView></Screen>;
 }
 
 function DevicesScreen({ navigation }: NavProps) {

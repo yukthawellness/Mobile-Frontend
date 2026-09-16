@@ -1,7 +1,7 @@
 import { AppState, Platform } from "react-native";
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
-import { api } from "./api";
+import { api, sessionGeneration, setHealthSyncOwner } from "./api";
 import { secureStorage } from "./secureStorage";
 
 export const HEALTH_SYNC_TASK = "yuktha-periodic-health-sync";
@@ -94,16 +94,22 @@ async function readHealthConnect(startTime: string, endTime: string): Promise<Me
 
 export async function syncHealthData() {
   if (Platform.OS !== "ios" && Platform.OS !== "android") return { skipped: true, reason: "unsupported_platform" };
+  const generation = sessionGeneration();
   if (!await secureStorage.getItemAsync("accessToken")) return { skipped: true, reason: "signed_out" };
   if (await secureStorage.getItemAsync("healthSyncEnabled") !== "true") return { skipped: true, reason: "not_connected" };
+  const owner = await secureStorage.getItemAsync("healthSyncUserId");
+  const user = await api.getFresh<{ id: string }>("/users/me");
+  if (!owner || owner !== user.id || generation !== sessionGeneration()) return { skipped: true, reason: "session_changed" };
   const end = new Date();
   const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
   const metrics = Platform.OS === "ios" ? await readAppleHealth(start.toISOString(), end.toISOString()) : await readHealthConnect(start.toISOString(), end.toISOString());
   if (!Object.values(metrics).some(value => value !== undefined)) return { skipped: true, reason: "no_health_data" };
-  const result = await api.post<any>("/devices/health/sync", { source: Platform.OS === "ios" ? "apple_health" : "health_connect", capturedAt: end.toISOString(), windowStart: start.toISOString(), windowEnd: end.toISOString(), metrics });
+  const result = await api.post<any>("/devices/health/sync", { source: Platform.OS === "ios" ? "apple_health" : "health_connect", capturedAt: end.toISOString(), windowStart: start.toISOString(), windowEnd: end.toISOString(), metrics }, generation);
+  if (generation !== sessionGeneration()) return { skipped: true, reason: "session_changed" };
   const capabilities = await api.get<any>("/ai/capabilities").catch(() => null);
   if (capabilities?.periodicVitalAnalysis) {
-    await api.post("/ai/personalized-guidance", { refresh: true }).catch(error => console.warn("Personalized guidance refresh failed", error));
+    await api.post("/ai/personalized-guidance", { refresh: true }, generation).catch(error => console.warn("Personalized guidance refresh failed", error));
+    if (generation !== sessionGeneration()) return result;
     await api.get("/ai/insight").catch(error => console.warn("Smart insight refresh failed", error));
   }
   return result;
@@ -118,7 +124,10 @@ if (!TaskManager.isTaskDefined(HEALTH_SYNC_TASK)) {
 
 export async function enablePeriodicHealthSync({ background = true }: { background?: boolean } = {}) {
   if (Platform.OS !== "ios" && Platform.OS !== "android") return false;
-  await secureStorage.setItemAsync("healthSyncEnabled", "true");
+  const generation = sessionGeneration();
+  const user = await api.getFresh<{ id: string }>("/users/me");
+  if (generation !== sessionGeneration()) return false;
+  if (!await setHealthSyncOwner(user.id, generation)) return false;
   if (!background) return false;
   if (!await TaskManager.isTaskRegisteredAsync(HEALTH_SYNC_TASK)) await BackgroundTask.registerTaskAsync(HEALTH_SYNC_TASK, { minimumInterval: 15 });
   return true;

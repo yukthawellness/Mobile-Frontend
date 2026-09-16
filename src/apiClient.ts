@@ -30,7 +30,7 @@ function invalidateForMutation(path: string) {
   for (const key of inFlightGets.keys()) if (key.startsWith(namespace)) inFlightGets.delete(key);
 }
 
-async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, retry = true, expectedGeneration?: number): Promise<T> {
   if (!API_URL && !DEMO_MODE) {
     throw new Error("The app server is not configured. Please install a build with EXPO_PUBLIC_API_URL set.");
   }
@@ -39,7 +39,8 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
     if ((init.method || "GET") === "GET") throw new Error("Using seeded Yuktha demo data");
     return {} as T;
   }
-  const generation = session.generation();
+  const generation = expectedGeneration ?? session.generation();
+  if (generation !== session.generation()) throw new ApiError("Session changed", 0, "SESSION_CHANGED");
   const currentAccessToken = await getAccessToken();
   if (generation !== session.generation()) throw new ApiError("Session changed", 0, "SESSION_CHANGED");
   const { response, body } = await fetchJson(`${API_URL}${path}`, {
@@ -50,7 +51,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   if (response.status === 401 && retry && !path.startsWith("/auth/")) {
     // A second request may return its old 401 after another request rotated tokens.
     const latest = await getAccessToken();
-    if ((latest && latest !== currentAccessToken) || await refreshOnce(generation)) return request<T>(path, init, false);
+    if ((latest && latest !== currentAccessToken) || await refreshOnce(generation)) return request<T>(path, init, false, generation);
   }
   if (!response.ok || !body?.success) {
     if (response.status === 401 && !path.startsWith("/auth/")) await session.clear(generation);
@@ -101,8 +102,8 @@ async function cachedGet<T>(path: string, fresh = false): Promise<T> {
   return pending;
 }
 
-async function mutate<T>(path: string, init: RequestInit) {
-  const result = await request<T>(path, init);
+async function mutate<T>(path: string, init: RequestInit, expectedGeneration?: number) {
+  const result = await request<T>(path, init, true, expectedGeneration);
   invalidateForMutation(path);
   return result;
 }
@@ -155,7 +156,7 @@ async function sendChatbotMessage(message: string) {
 const api = {
   get: <T>(path: string) => cachedGet<T>(path),
   getFresh: <T>(path: string) => cachedGet<T>(path, true),
-  post: <T>(path: string, body?: unknown) => mutate<T>(path, { method: "POST", body: JSON.stringify(body || {}) }),
+  post: <T>(path: string, body?: unknown, expectedGeneration?: number) => mutate<T>(path, { method: "POST", body: JSON.stringify(body || {}) }, expectedGeneration),
   patch: <T>(path: string, body: unknown) => mutate<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
   put: <T>(path: string, body: unknown) => mutate<T>(path, { method: "PUT", body: JSON.stringify(body) }),
   delete: <T>(path: string, body?: unknown) => mutate<T>(path, { method: "DELETE", ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
@@ -172,5 +173,5 @@ async function signOut() {
     ]);
   }
 }
-return { api, signOut, saveTokens, clearTokens, sendChatbotMessage, getAccessToken, sessionGeneration: session.generation };
+return { api, signOut, saveTokens, clearTokens, sendChatbotMessage, getAccessToken, sessionGeneration: session.generation, setHealthSyncOwner: session.setHealthSyncOwner };
 }

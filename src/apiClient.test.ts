@@ -101,3 +101,23 @@ test("logout during secure-storage writes queues deletion after those writes", a
   await clearing;
   assert.equal(store.values.size, 0);
 });
+
+
+test("health consent is cleared on logout and cannot be restored by a stale setup", async () => {
+  const store = storage(); const session = createSessionStore(store);
+  const generation = session.generation();
+  assert.equal(await session.setHealthSyncOwner("account-a", generation), true);
+  await session.end();
+  assert.equal(await session.setHealthSyncOwner("account-a", generation), false);
+  assert.equal(store.values.has("healthSyncEnabled"), false);
+  assert.equal(store.values.has("healthSyncUserId"), false);
+});
+
+test("health sync prepared by another session never reaches the network", async () => {
+  const store = storage(); let calls = 0;
+  const client = createApiClient({ storage: store, apiUrl: "https://example.invalid", fetcher: async () => { calls++; return reply(200); } });
+  const oldGeneration = client.sessionGeneration();
+  await client.saveTokens({ accessToken: "account-b", refreshToken: "refresh-b" });
+  await assert.rejects(client.api.post("/devices/health/sync", { metrics: { steps: 1 } }, oldGeneration), (error: unknown) => error instanceof ApiError && error.code === "SESSION_CHANGED");
+  assert.equal(calls, 0);
+});

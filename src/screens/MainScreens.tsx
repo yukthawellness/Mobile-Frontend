@@ -31,26 +31,24 @@ export function HomeScreen({ navigation }: any) {
     setLoadError("");
     if (syncDevice) await syncHealthData().catch(() => undefined);
     const get = syncDevice ? api.getFresh : api.get;
-    const subscriptionsResult = await get<any[]>("/subscriptions").catch(() => null);
-    const active = subscriptionsResult?.find(row => row.status === "active" && (!row.currentPeriodEnd || new Date(row.currentPeriodEnd) > new Date())) || null;
-    setSubscription(active);
-    const activeProgramKey = active?.programKey || "wellness";
-    if (active) api.post<any>("/ai/personalized-guidance", { programKey: activeProgramKey }).then(setGuidance).catch(() => undefined);
+    const subscriptions = get<any[]>("/subscriptions").then(rows => {
+      const active = rows.find(row => row.status === "active" && (!row.currentPeriodEnd || new Date(row.currentPeriodEnd) > new Date())) || null;
+      setSubscription(active);
+      if (active) void api.post<any>("/ai/personalized-guidance", { programKey: active.programKey || "wellness" }).then(setGuidance).catch(() => undefined);
+      else setGuidance(null);
+      return rows;
+    }).catch(() => null).finally(() => setLoading(false));
     const results = await Promise.allSettled([
-      get<any[]>("/programs"),
-      get<any>("/tracking/reminders/adherence"),
-      get<any[]>("/telehealth/appointments"),
-      get<any>("/devices/health/summary"),
-      get<RestockItem[]>("/store/restock")
+      get<any[]>("/programs").then(rows => { setRecommendedPrograms(rows.filter(row => row.status === "active").slice(0, 2)); }).finally(() => setLoading(false)),
+      get<any>("/tracking/reminders/adherence").then(setDashboardAdherence).finally(() => setLoading(false)),
+      get<any[]>("/telehealth/appointments").then(rows => { setNextAppointment(rows.find(row => ["booked", "confirmed"].includes(row.status)) || null); }).finally(() => setLoading(false)),
+      get<any>("/devices/health/summary").then(setHealth).finally(() => setLoading(false)),
+      get<RestockItem[]>("/store/restock").then(rows => { setRestock(rows.filter(row => row.due)); }).finally(() => setLoading(false))
     ]);
-    if (results[0].status === "fulfilled") setRecommendedPrograms(results[0].value.filter(row => row.status === "active").slice(0, 2));
-    if (results[1].status === "fulfilled") setDashboardAdherence(results[1].value);
-    else if (DEMO_MODE) setDashboardAdherence(demoAdherence);
-    if (results[2].status === "fulfilled") setNextAppointment(results[2].value.find(row => ["booked", "confirmed"].includes(row.status)) || null);
-    if (results[3].status === "fulfilled") setHealth(results[3].value);
-    else if (DEMO_MODE) setHealth(demoHealthSummary);
-    if (results[4].status === "fulfilled") setRestock(results[4].value.filter(row => row.due));
-    else if (DEMO_MODE) setRestock(demoRestock as RestockItem[]);
+    const subscriptionsResult = await subscriptions;
+    if (DEMO_MODE && results[1].status === "rejected") setDashboardAdherence(demoAdherence);
+    if (DEMO_MODE && results[3].status === "rejected") setHealth(demoHealthSummary);
+    if (DEMO_MODE && results[4].status === "rejected") setRestock(demoRestock as RestockItem[]);
     const failures = (subscriptionsResult ? 0 : 1) + results.filter(result => result.status === "rejected").length;
     if (DEMO_MODE) setLoadError("");
     else if (failures === results.length + 1) setLoadError("We couldn’t refresh your dashboard. Check your connection and try again.");

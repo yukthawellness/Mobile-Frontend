@@ -18,11 +18,23 @@ export function createSessionStore(storage: TokenStorage, onChange: () => void =
       return enqueue(async () => {
         if (generation !== ownGeneration) return false;
         if (!tokens.accessToken || !tokens.refreshToken) throw new Error("Invalid session response");
+        if (expected === undefined) {
+          await storage.deleteItemAsync("healthSyncEnabled");
+          await storage.deleteItemAsync("healthSyncUserId");
+        }
         await storage.setItemAsync("refreshToken", tokens.refreshToken);
         await storage.setItemAsync("accessToken", tokens.accessToken);
         if (generation !== ownGeneration) return false;
         onChange();
         return true;
+      });
+    },
+    setHealthSyncOwner(userId: string, expected: number) {
+      return enqueue(async () => {
+        if (generation !== expected) return false;
+        await storage.setItemAsync("healthSyncUserId", userId);
+        await storage.setItemAsync("healthSyncEnabled", "true");
+        return generation === expected;
       });
     },
     end() {
@@ -32,6 +44,8 @@ export function createSessionStore(storage: TokenStorage, onChange: () => void =
         const accessToken = await storage.getItemAsync("accessToken");
         const refreshToken = await storage.getItemAsync("refreshToken");
         const pushToken = await storage.getItemAsync("pushToken");
+        await storage.deleteItemAsync("healthSyncEnabled");
+        await storage.deleteItemAsync("healthSyncUserId");
         await storage.deleteItemAsync("accessToken");
         await storage.deleteItemAsync("refreshToken");
         await storage.deleteItemAsync("pushToken");
@@ -43,6 +57,8 @@ export function createSessionStore(storage: TokenStorage, onChange: () => void =
       ++generation;
       onChange();
       return enqueue(async () => {
+        await storage.deleteItemAsync("healthSyncEnabled");
+        await storage.deleteItemAsync("healthSyncUserId");
         await storage.deleteItemAsync("accessToken");
         await storage.deleteItemAsync("refreshToken");
       });

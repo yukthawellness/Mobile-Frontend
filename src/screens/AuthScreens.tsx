@@ -28,7 +28,7 @@ export function OtpScreen() {
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const go = async () => { try { setBusy(true); if (!sent) { await api.post("/auth/otp/request", { identifier: email, purpose: "login" }); setSent(true); } else await verifyOtp(email, code); } catch (error) { Alert.alert("OTP error", (error as Error).message); } finally { setBusy(false); } };
-  return <Screen><AuthBody><Mail color={colors.rose} size={40} /><Title>{sent ? "Check your inbox" : "Password-free sign in"}</Title><Muted>{sent ? `We sent a six-digit code to ${email}` : "We’ll email you a secure, one-time verification code."}</Muted><GlassCard contentStyle={s.form}><Field value={email} onChangeText={setEmail} editable={!sent} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" />{sent ? <Field value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} placeholder="6-digit code" style={s.otp} /> : null}<Button title={busy ? "Please wait…" : sent ? "Verify & Continue" : "Send Code"} onPress={go} disabled={busy || !email || (sent && code.length !== 6)} />{sent ? <Pressable onPress={() => setSent(false)}><Text style={s.link}>Use a different email</Text></Pressable> : null}</GlassCard></AuthBody></Screen>;
+  return <Screen><AuthBody><Mail color={colors.rose} size={40} /><Title>{sent ? "Check your inbox" : "Password-free sign in"}</Title><Muted>{sent ? `We sent a six-digit code to ${email}` : "We’ll email you a secure, one-time verification code."}</Muted><GlassCard contentStyle={s.form}><Field value={email} onChangeText={setEmail} editable={!sent} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" />{sent ? <Field value={code} onChangeText={value => setCode(value.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" importantForAutofill="yes" autoFocus autoCorrect={false} autoCapitalize="none" editable={!busy} maxLength={6} placeholder="6-digit code" style={s.otp} /> : null}<Button title={busy ? "Please wait…" : sent ? "Verify & Continue" : "Send Code"} onPress={go} disabled={busy || !email || (sent && code.length !== 6)} />{sent ? <Pressable disabled={busy} onPress={() => { setSent(false); setCode(""); }}><Text style={s.link}>Use a different email</Text></Pressable> : null}</GlassCard></AuthBody></Screen>;
 }
 
 export function RegisterScreen() {
@@ -83,10 +83,10 @@ export function ForgotPasswordScreen({ navigation }: any) {
     <GlassCard contentStyle={s.form}>
       <Field value={email} onChangeText={setEmail} editable={!sent} autoCapitalize="none" keyboardType="email-address" placeholder="Email address" />
       {sent ? <>
-        <Field value={code} onChangeText={setCode} keyboardType="number-pad" maxLength={6} placeholder="6-digit code" style={s.otp} />
+        <Field value={code} onChangeText={value => setCode(value.replace(/\D/g, "").slice(0, 6))} keyboardType="number-pad" autoComplete="one-time-code" importantForAutofill="yes" autoFocus autoCorrect={false} autoCapitalize="none" editable={!busy} maxLength={6} placeholder="6-digit code" style={s.otp} />
         <Field value={password} onChangeText={setPassword} secureTextEntry placeholder="New password (12+ characters)" />
         <Button title={busy ? "Please wait…" : "Set new password"} onPress={finish} disabled={busy || code.length !== 6 || password.length < 12} />
-        <Pressable onPress={() => { setSent(false); setCode(""); setPassword(""); }}><Text style={s.link}>Use a different email</Text></Pressable>
+        <Pressable disabled={busy} onPress={() => { setSent(false); setCode(""); setPassword(""); }}><Text style={s.link}>Use a different email</Text></Pressable>
       </> : <Button title={busy ? "Sending…" : "Send code"} onPress={send} disabled={busy || !email} />}
       <Pressable onPress={() => navigation.goBack()}><Text style={s.link}>Back to sign in</Text></Pressable>
     </GlassCard>
