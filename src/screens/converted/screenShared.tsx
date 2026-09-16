@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { Modal, Pressable, SafeAreaView, StyleSheet, View } from "react-native";
 import { Text } from "../../components/Typography";
 import { WebView, WebViewMessageEvent } from "react-native-webview";
 import { Check, ChevronLeft } from "lucide-react-native";
 import { api } from "../../api";
+import { createCheckoutAttempt } from "../../paymentState";
 import { Button } from "../../components";
 import { colors, spacing } from "../../theme";
 import { ProgramIconKey } from "./programContent";
@@ -14,16 +15,17 @@ export type NavProps = { navigation?: any; route?: { params?: Record<string, unk
 export function useRazorpayOrder() {
   const [checkout, setCheckout] = useState<any>(null);
   const [busy, setBusy] = useState(false);
-  const create = async (payload: Record<string, unknown>) => {
+  const attempt = useRef(createCheckoutAttempt());
+  const pending = useRef<Promise<any> | null>(null);
+  const create = (payload: Record<string, unknown>) => {
+    if (pending.current) return pending.current;
     setBusy(true);
-    try {
-      const created = await api.post<any>("/payments/razorpay/orders", payload);
+    pending.current = api.post<any>("/payments/razorpay/orders", attempt.current(payload)).then(created => {
       if (!created.keyId || !created.razorpayOrder?.id) throw new Error("Razorpay checkout configuration is incomplete");
       setCheckout(created);
       return created;
-    } finally {
-      setBusy(false);
-    }
+    }).finally(() => { pending.current = null; setBusy(false); });
+    return pending.current;
   };
   const close = () => { setCheckout(null); setBusy(false); };
   return { checkout, busy, setBusy, create, close };

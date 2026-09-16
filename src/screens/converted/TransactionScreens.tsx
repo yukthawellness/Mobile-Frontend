@@ -5,6 +5,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { CheckCircle2, Package, Sparkles, Truck } from "lucide-react-native";
 import { Badge, Button, Card, Field, Muted, Screen } from "../../components";
+import { paymentOutcome } from "../../paymentState";
 import { colors } from "../../theme";
 import { Back, NavProps, RazorpayCheckoutModal, readRazorpayMessage, styles as s, useRazorpayOrder } from "./screenShared";
 
@@ -53,7 +54,8 @@ export function OrderConfirmationScreen({ navigation, route }: NavProps) {
   const params = (route?.params || {}) as any;
   const verified = params.verified || {};
   const items: any[] = params.items || [];
-  const total = params.total;
+  const outcome = paymentOutcome(verified);
+  const total = verified.order?.amountInInr;
   const orderId = verified.order?._id || verified._id || verified.razorpayOrderId;
 
   const downloadReceipt = async () => {
@@ -67,18 +69,19 @@ export function OrderConfirmationScreen({ navigation, route }: NavProps) {
   };
 
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
-    <Back navigation={navigation} title="Order Confirmed" />
-    <Card><View style={{ alignItems: "center", gap: 10, paddingVertical: 10 }}><CheckCircle2 color={colors.green} size={52} /><Text style={s.big}>Payment Successful</Text><Muted>{orderId ? `Order ${String(orderId).slice(-8).toUpperCase()}` : "Your order is confirmed."}</Muted><Badge label="ESTIMATED DELIVERY: 5-7 BUSINESS DAYS" tone="green" /></View></Card>
+    <Back navigation={navigation} title={outcome.title} />
+    <Card><View style={{ alignItems: "center", gap: 10, paddingVertical: 10 }}><CheckCircle2 color={outcome.ready ? colors.green : colors.gold} size={52} /><Text style={s.big}>{outcome.title}</Text><Muted>{outcome.message}</Muted><Muted>{orderId ? `Order ${String(orderId).slice(-8).toUpperCase()}` : "Check order history for updates."}</Muted>{outcome.ready ? <Badge label="ESTIMATED DELIVERY: 5-7 BUSINESS DAYS" tone="green" /> : null}</View></Card>
     <Card><Text style={s.cardTitle}>Order summary</Text>{items.map((it: any, index: number) => <View key={it._id || index} style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}><Muted>{it.productId?.name || "Product"} x{it.qty || 1}</Muted></View>)}{total != null ? <View style={{ borderTopWidth: 1, borderTopColor: colors.divider, marginTop: 8, paddingTop: 8, flexDirection: "row", justifyContent: "space-between" }}><Text style={s.cardTitle}>Total paid</Text><Text style={s.big}>Rs {total}</Text></View> : null}</Card>
     <Button title="Go to Dashboard" onPress={() => navigation.navigate("Tabs", { screen: "Home" })} />
     <Button title="Track Order" icon={Truck} onPress={() => navigation.push("Utility", { type: "orders" })} />
-    <Button title="Download Receipt" icon={Package} onPress={downloadReceipt} />
+    {outcome.ready ? <Button title="Download Receipt" icon={Package} onPress={downloadReceipt} /> : null}
   </ScrollView></SafeAreaView></Screen>;
 }
 
 export function PaymentConfirmationScreen({ navigation, route }: NavProps) {
   const params = (route?.params || {}) as any;
   const plan = params.plan || {};
+  const outcome = paymentOutcome(params.verified);
   const themeKey = String(params.themeKey || plan.programKey || "wellness");
   const programNames: Record<string, string> = { pcos: "PCOS Reversal", metabolic: "Metabolic Reset", diabetes: "Diabetes Care", autoimmune: "Autoimmune Support", beauty: "Beauty & Skin", wellness: "Wellness" };
   const startDate = new Date();
@@ -87,15 +90,16 @@ export function PaymentConfirmationScreen({ navigation, route }: NavProps) {
   if (plan.durationMonths) endDate.setMonth(endDate.getMonth() + Number(plan.durationMonths));
 
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
-    <Back navigation={navigation} title="Payment Confirmed" />
-    <Card><View style={{ alignItems: "center", gap: 10, paddingVertical: 10 }}><Sparkles color={colors.gold} size={52} /><Text style={s.big}>Welcome to {programNames[themeKey] || "Yuktha"}</Text><Muted>Your programme purchase is confirmed.</Muted></View></Card>
-    <Card><Text style={s.cardTitle}>Plan details</Text>
+    <Back navigation={navigation} title={outcome.title} />
+    <Card><View style={{ alignItems: "center", gap: 10, paddingVertical: 10 }}><Sparkles color={colors.gold} size={52} /><Text style={s.big}>{outcome.ready ? `Welcome to ${programNames[themeKey] || "Yuktha"}` : outcome.title}</Text><Muted>{outcome.message}</Muted></View></Card>
+    {outcome.ready ? <Card><Text style={s.cardTitle}>Plan details</Text>
       <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}><Muted>Programme</Muted><Text style={s.white}>{plan.label || programNames[themeKey] || "Yuktha"}</Text></View>
       {duration ? <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}><Muted>Duration</Muted><Text style={s.white}>{duration}</Text></View> : null}
       <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}><Muted>Start date</Muted><Text style={s.white}>{startDate.toLocaleDateString()}</Text></View>
       {plan.durationMonths ? <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}><Muted>End date</Muted><Text style={s.white}>{endDate.toLocaleDateString()}</Text></View> : null}
-      {plan.priceInInr != null ? <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}><Muted>Amount paid</Muted><Text style={s.price}>Rs {plan.priceInInr}</Text></View> : null}
-    </Card>
+      {params.verified?.order?.amountInInr != null ? <View style={{ flexDirection: "row", justifyContent: "space-between", paddingVertical: 6 }}><Muted>Amount paid</Muted><Text style={s.price}>Rs {params.verified.order.amountInInr}</Text></View> : null}
+    </Card> : null}
+    <Button title="Order history" onPress={() => navigation.push("Utility", { type: "orders" })} />
     <Button title="Go to My Dashboard" onPress={() => navigation.push("ConditionDashboard", { programKey: themeKey })} />
   </ScrollView></SafeAreaView></Screen>;
 }

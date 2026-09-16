@@ -6,6 +6,8 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { Activity, AlertCircle, Bell, Bluetooth, CalendarDays, Check, CreditCard, FileText, HelpCircle, History, Package, Play, Radio, Send, Settings, Share2, ShieldCheck, ShoppingBag, TrendingUp, UserCog, UserRound, Utensils, Watch } from "lucide-react-native";
 import { WebViewMessageEvent } from "react-native-webview";
+import { paymentOutcome } from "../../paymentState";
+import { disablePeriodicHealthSync } from "../../healthSync";
 import { api, sendChatbotMessage } from "../../api";
 import { useAuth } from "../../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, RowButton, Screen } from "../../components";
@@ -496,7 +498,6 @@ function CheckoutScreen({ navigation, route }: NavProps) {
   const amountInInr = Number(params.amountInInr || params.plan?.priceInInr || 1999);
   const [status, setStatus] = useState("Ready to create payment order");
   const [address, setAddress] = useState("");
-  const checkoutKey = useRef(`mobile-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`);
   const { checkout, busy, create, close } = useRazorpayOrder();
 
   const handleMessage = async (event: WebViewMessageEvent) => {
@@ -507,9 +508,10 @@ function CheckoutScreen({ navigation, route }: NavProps) {
       if (result.status !== "success") return;
       close();
       const verified = result.verified;
-      if (verified.fulfillmentPending || verified.order?.fulfillmentStatus === "refund_required") {
-        setStatus("Payment received, but this reservation could not be fulfilled. A refund has been requested; contact support with your order ID for updates.");
-        Alert.alert("Refund requested", "The reservation expired or became unavailable. Your order has been recorded for a refund.");
+      const outcome = paymentOutcome(verified);
+      if (!outcome.ready) {
+        setStatus(outcome.message);
+        Alert.alert(outcome.title, outcome.message);
         return;
       }
       const message = verified.order?.source === "physical_bundle" ? "Payment verified. Your physical bundle order is confirmed for fulfilment." : verified.order?.source === "consultation" ? "Payment verified. Your private 1:1 consultation is confirmed." : "Payment verified. Your order is confirmed.";
@@ -524,7 +526,7 @@ function CheckoutScreen({ navigation, route }: NavProps) {
   const pay = async () => {
     try {
       const items = (params.items || []).map((entry: any) => ({ productId: String(entry.productId?._id || entry.productId || entry._id), qty: Number(entry.qty || 1) }));
-      await create({ checkoutKey: checkoutKey.current, source: params.appointment ? "consultation" : params.plan ? "physical_bundle" : "store", planId: params.plan?._id, appointmentId: params.appointment?._id, items, deliveryAddress: params.appointment ? undefined : address, notes: { mobile: "true" } });
+      await create({ source: params.appointment ? "consultation" : params.plan ? "physical_bundle" : "store", planId: params.plan?._id, appointmentId: params.appointment?._id, items, deliveryAddress: params.appointment ? undefined : address, notes: { mobile: "true" } });
       setStatus("Secure checkout opened.");
     } catch (e) {
       setStatus((e as any)?.description || (e as Error).message || "Payment was not completed.");
@@ -859,6 +861,7 @@ function DataControlsScreen({ navigation }: NavProps) {
     [{ text: "Cancel", style: "cancel" }, { text: "Delete health data", style: "destructive", onPress: async () => {
       setDeletingHealthData(true);
       try {
+        await disablePeriodicHealthSync();
         const result = await api.delete<{ deletedSnapshots: number }>("/devices/health-data", { disconnectProviders: true });
         Alert.alert("Health data deleted", `${result.deletedSnapshots} imported snapshots were removed.`);
       } catch (error) { Alert.alert("Could not delete health data", (error as Error).message); }

@@ -9,3 +9,5 @@ export async function syncHealthData() {
 export function startForegroundHealthSync() {
   return () => undefined;
 }
+
+export async function disablePeriodicHealthSync() {}
