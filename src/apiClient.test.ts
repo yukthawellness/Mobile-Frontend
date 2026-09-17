@@ -121,3 +121,39 @@ test("health sync prepared by another session never reaches the network", async 
   await assert.rejects(client.api.post("/devices/health/sync", { metrics: { steps: 1 } }, oldGeneration), (error: unknown) => error instanceof ApiError && error.code === "SESSION_CHANGED");
   assert.equal(calls, 0);
 });
+
+
+test("invalid refresh notifies auth subscribers but transient failures do not", async () => {
+  for (const status of [401, 503]) {
+    const client = createApiClient({ storage: storage(), apiUrl: "https://example.invalid", fetcher: async url => reply(String(url).endsWith("/auth/refresh") ? status : 401) });
+    let invalidations = 0;
+    const unsubscribe = client.onSessionInvalidated(() => { invalidations++; });
+    await assert.rejects(client.api.getFresh("/users/me"));
+    assert.equal(invalidations, status === 401 ? 1 : 0);
+    unsubscribe();
+    await client.clearTokens();
+    assert.equal(invalidations, status === 401 ? 1 : 0);
+  }
+});
+
+test("a stale invalidation cannot clear a newer session or notify its UI", async () => {
+  const session = createSessionStore(storage());
+  const old = session.generation();
+  let invalidations = 0;
+  session.onInvalidated(() => { invalidations++; });
+  await session.save({ accessToken: "new", refreshToken: "new-refresh" });
+  await session.clear(old);
+  assert.equal(invalidations, 0);
+  assert.equal(await session.get("accessToken"), "new");
+});
+
+
+test("chat uses only the authenticated API and never falls back around consent denial", async () => {
+  const requests: { url: string; body: any; authorization: string | null }[] = [];
+  const client = createApiClient({ storage: storage(), apiUrl: "https://api.example.invalid/api/v1", fetcher: async (url, init) => {
+    requests.push({ url: String(url), body: JSON.parse(String(init?.body)), authorization: new Headers(init?.headers).get("Authorization") });
+    return new Response(JSON.stringify({ success: false, error: { code: "AI_CONSENT_REQUIRED", message: "Consent required" } }), { status: 403 });
+  } });
+  await assert.rejects(client.sendChatbotMessage("Test question", "wellness"), (error: unknown) => error instanceof ApiError && error.code === "AI_CONSENT_REQUIRED");
+  assert.deepEqual(requests, [{ url: "https://api.example.invalid/api/v1/ai/chat", body: { message: "Test question", programKey: "wellness" }, authorization: "Bearer old-access" }]);
+});

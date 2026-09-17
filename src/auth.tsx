@@ -1,6 +1,6 @@
 import React, { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { secureStorage } from "./secureStorage";
-import { api, signOut, clearTokens, saveTokens, isAuthenticationError } from "./api";
+import { api, signOut, clearTokens, saveTokens, isAuthenticationError, onSessionInvalidated } from "./api";
 
 export type User = { id: string; email: string; profile?: { name?: string; gender?: string; heightCm?: number; weightKg?: number; goals?: string[]; conditions?: string[]; onboarding?: { completed?: boolean; activity?: string; sleepHours?: number; diet?: string } } };
 type AuthValue = { user: User | null; loading: boolean; startupError: string | null; retrySession: () => Promise<void>; login: (email: string, password: string) => Promise<void>; guestLogin: () => Promise<void>; verifyOtp: (email: string, code: string) => Promise<void>; resetPassword: (email: string, code: string, password: string) => Promise<void>; reload: () => Promise<void>; logout: () => Promise<void> };
@@ -49,6 +49,12 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
     } finally { if (generation === authGeneration.current) setLoading(false); }
   }, [reload]);
+  useEffect(() => onSessionInvalidated(() => {
+    authGeneration.current += 1;
+    setUser(null);
+    setStartupError(null);
+    setLoading(false);
+  }), []);
   useEffect(() => { void retrySession(); }, [retrySession]);
 
   const accept = useCallback(async (pending: Promise<{ user: User; accessToken: string; refreshToken: string }>) => {

@@ -56,10 +56,10 @@ for (const url of ["https://www.yuktha.com/privacy", "https://www.yuktha.com/shi
 const careScreens = read("src/screens/converted/CareScreens.tsx");
 const apiEntry = read("src/api.ts");
 const apiClient = read("src/apiClient.ts");
-assert.match(apiClient, /https:\/\/yuktha\.com\/api\/ask\/stream/, "The chatbot must use the approved Yuktha HTTPS endpoint");
-assert.match(apiClient, /Authorization: `Bearer \$\{accessToken\}`/, "The chatbot must send the signed-in member's bearer token");
-assert.match(apiEntry, /process\.env\.EXPO_PUBLIC_CHATBOT_URL/, "The release API entry must allow the approved chatbot URL to be configured");
-assert.match(careScreens, /sendChatbotMessage\(question\)/, "The AI assistant must use the Yuktha chatbot connection");
+assert.match(apiClient, /api\.post<[^\n]+>\("\/ai\/chat", \{ message, programKey \}\)/, "Chat must use the authenticated backend consent gate");
+assert.doesNotMatch(apiClient, /api\/ask\/stream|fetcher\(CHATBOT_URL/, "Chat must not bypass backend consent enforcement");
+assert.doesNotMatch(apiEntry, /EXPO_PUBLIC_CHATBOT_URL/, "Clients must not select a separate unguarded chatbot endpoint");
+assert.match(careScreens, /sendChatbotMessage\(question, programKey\)/, "The AI assistant must use the authenticated chat client");
 assert.match(
   careScreens,
   /source:\s*params\.appointment\s*\?\s*"consultation"\s*:\s*params\.plan\s*\?\s*"physical_bundle"\s*:\s*"store"/,

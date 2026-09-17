@@ -24,6 +24,9 @@ export function useRazorpayOrder() {
       if (!created.keyId || !created.razorpayOrder?.id) throw new Error("Razorpay checkout configuration is incomplete");
       setCheckout(created);
       return created;
+    }).catch(error => {
+      if (error?.code === "CHECKOUT_EXPIRED") attempt.current = createCheckoutAttempt();
+      throw error;
     }).finally(() => { pending.current = null; setBusy(false); });
     return pending.current;
   };

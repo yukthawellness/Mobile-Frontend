@@ -8,7 +8,7 @@ import { Activity, AlertCircle, Bell, Bluetooth, CalendarDays, Check, CreditCard
 import { WebViewMessageEvent } from "react-native-webview";
 import { paymentOutcome } from "../../paymentState";
 import { disablePeriodicHealthSync } from "../../healthSync";
-import { api, sendChatbotMessage } from "../../api";
+import { api, sendChatbotMessage, ApiError } from "../../api";
 import { useAuth } from "../../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, RowButton, Screen } from "../../components";
 import { Chip } from "../../components/dataViz";
@@ -115,10 +115,14 @@ export function AIAssistantScreen({ navigation, route }: NavProps) {
     setInput("");
     setSending(true);
     try {
-      const reply = await sendChatbotMessage(question).catch(() => api.post<{ text: string; provider?: string; model?: string }>("/ai/chat", { message: question, programKey }));
+      const reply = await sendChatbotMessage(question, programKey);
       setMessages(v => [...v, { role: "ai", text: reply.text, provider: reply.provider, model: reply.model }]);
-    } catch {
-      setMessages(v => [...v, { role: "ai", text: localChat(question, programKey), provider: "local", model: "offline-fallback" }]);
+    } catch (error) {
+      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+        Alert.alert("Chat unavailable", error.message);
+      } else {
+        setMessages(v => [...v, { role: "ai", text: localChat(question, programKey), provider: "local", model: "offline-fallback" }]);
+      }
     } finally { setSending(false); }
   };
   const presetPrompt = typeof route?.params?.prompt === "string" ? route.params.prompt : "";

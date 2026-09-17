@@ -1,9 +1,8 @@
 import { createSessionStore, TokenStorage, Tokens } from "./sessionStore";
 import { ApiError, fetchJson, isAuthenticationError } from "./apiTransport";
 
-export function createApiClient({ storage, apiUrl: API_URL, chatbotUrl: CHATBOT_URL = "https://yuktha.com/api/ask/stream", timeoutMs: API_TIMEOUT_MS = 20_000, demoMode: DEMO_MODE = false, demoOffline: DEMO_OFFLINE = false, fetcher = fetch }: { storage: TokenStorage; apiUrl: string; chatbotUrl?: string; timeoutMs?: number; demoMode?: boolean; demoOffline?: boolean; fetcher?: typeof fetch }) {
+export function createApiClient({ storage, apiUrl: API_URL, timeoutMs: API_TIMEOUT_MS = 20_000, demoMode: DEMO_MODE = false, demoOffline: DEMO_OFFLINE = false, fetcher = fetch }: { storage: TokenStorage; apiUrl: string; timeoutMs?: number; demoMode?: boolean; demoOffline?: boolean; fetcher?: typeof fetch }) {
 type CacheEntry = { expiresAt: number; value: unknown };
-type ChatbotPayload = { success?: number | boolean; reply?: unknown; error?: { message?: unknown }; message?: unknown };
 
 const responseCache = new Map<string, CacheEntry>();
 const inFlightGets = new Map<string, Promise<unknown>>();
@@ -108,49 +107,8 @@ async function mutate<T>(path: string, init: RequestInit, expectedGeneration?: n
   return result;
 }
 
-function parseChatbotReply(payload: string) {
-  const candidates = payload.split(/\r?\n/)
-    .map(line => line.trim().replace(/^data:\s*/, ""))
-    .filter(Boolean);
-  for (const candidate of candidates.reverse()) {
-    try {
-      const data = JSON.parse(candidate) as ChatbotPayload;
-      if (typeof data.reply === "string" && data.reply.trim()) return data.reply.trim();
-      if (typeof data.message === "string" && data.message.trim()) return data.message.trim();
-      if (typeof data.error?.message === "string") throw new Error(data.error.message);
-    } catch (error) {
-      if (error instanceof SyntaxError) continue;
-      throw error;
-    }
-  }
-  throw new Error("The Yuktha chatbot returned an unreadable response.");
-}
-
-async function sendChatbotMessage(message: string) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS);
-  try {
-    const accessToken = await getAccessToken();
-    const response = await fetcher(CHATBOT_URL, {
-      method: "POST",
-      headers: {
-        Accept: "application/json, text/event-stream",
-        "Content-Type": "application/json",
-        ...(accessToken && { Authorization: `Bearer ${accessToken}` })
-      },
-      body: JSON.stringify({ message }),
-      signal: controller.signal
-    });
-    const payload = await response.text();
-    if (!response.ok) throw new Error(`The Yuktha chatbot is unavailable (${response.status}).`);
-    return { text: parseChatbotReply(payload), provider: "yuktha-chatbot", model: "stream" };
-  } catch (error) {
-    if ((error as Error)?.name === "AbortError") throw new Error("The Yuktha chatbot took too long to respond. Please try again.");
-    if (error instanceof Error) throw error;
-    throw new Error("The Yuktha chatbot could not be reached. Please check your connection and try again.");
-  } finally {
-    clearTimeout(timeout);
-  }
+async function sendChatbotMessage(message: string, programKey?: string) {
+  return api.post<{ text: string; provider?: string; model?: string }>("/ai/chat", { message, programKey });
 }
 
 const api = {
@@ -173,5 +131,5 @@ async function signOut() {
     ]);
   }
 }
-return { api, signOut, saveTokens, clearTokens, sendChatbotMessage, getAccessToken, sessionGeneration: session.generation, setHealthSyncOwner: session.setHealthSyncOwner };
+return { api, signOut, saveTokens, clearTokens, sendChatbotMessage, getAccessToken, sessionGeneration: session.generation, setHealthSyncOwner: session.setHealthSyncOwner, onSessionInvalidated: session.onInvalidated };
 }
