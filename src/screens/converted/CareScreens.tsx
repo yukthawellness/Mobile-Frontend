@@ -853,9 +853,25 @@ function PreferencesScreen({ navigation }: NavProps) {
 }
 
 function DataControlsScreen({ navigation }: NavProps) {
-  const { logout, user } = useAuth();
+  const { logout, user, reload } = useAuth();
   const [data, setData] = useState<any>(null);
   const [deletingHealthData, setDeletingHealthData] = useState(false);
+  const [savingConsent, setSavingConsent] = useState(false);
+  const aiConsent = (user as any)?.consents?.some((consent: any) => consent.documentKey === "ai_health_personalization");
+  const saveAiConsent = async (enabled: boolean) => {
+    setSavingConsent(true);
+    try {
+      if (enabled) await api.post("/auth/consent", { documentKey: "ai_health_personalization", version: "2026-07-10" });
+      else await api.delete("/auth/consent/ai_health_personalization");
+      await reload();
+    } catch (error) { Alert.alert("Could not update AI consent", (error as Error).message); }
+    finally { setSavingConsent(false); }
+  };
+  const changeAiConsent = () => aiConsent ? void saveAiConsent(false) : Alert.alert(
+    "Enable AI personalization?",
+    "Your health information and chat messages may be sent to our AI provider to generate personalized guidance. You can withdraw consent here at any time. Guidance is not a diagnosis.",
+    [{ text: "Cancel", style: "cancel" }, { text: "I agree", onPress: () => { void saveAiConsent(true); } }]
+  );
   const healthConsent = (user as any)?.consents?.find((consent: any) => consent.documentKey === "health_data_terms");
   const exportData = async () => { try { const payload = await api.get("/users/me/export"); const uri = `${FileSystem.cacheDirectory}yuktha-data-export-${Date.now()}.json`; await FileSystem.writeAsStringAsync(uri, JSON.stringify(payload, null, 2)); setData(payload); if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "application/json", dialogTitle: "Save Yuktha data export" }); else Alert.alert("Export prepared", uri); } catch (error) { Alert.alert("Export unavailable", (error as Error).message); } };
   const confirmDelete = () => Alert.alert("Delete account?", "This disables the account and removes active sign-in tokens.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: async () => { try { await api.delete("/users/me"); await logout(); } catch (error) { Alert.alert("Could not request deletion", (error as Error).message); } } }]);
@@ -872,7 +888,7 @@ function DataControlsScreen({ navigation }: NavProps) {
       finally { setDeletingHealthData(false); }
     } }]
   );
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Data & Security Controls" /><Card><Text style={s.cardTitle}>Authenticated and encrypted</Text><Muted>Health records are scoped to your account. Provider secrets remain on the backend.</Muted><Badge label={healthConsent ? "HEALTH DATA CONSENT ACTIVE" : "HEALTH DATA CONSENT NOT ACTIVE"} tone={healthConsent ? "green" : "amber"} />{healthConsent?.acceptedAt ? <Muted>Accepted {new Date(healthConsent.acceptedAt).toLocaleDateString()}</Muted> : null}</Card><Button title="Prepare My Data Export" onPress={exportData} />{data ? <Card><Text style={s.cardTitle}>Export prepared</Text><Muted>Your profile, consents, health snapshots, symptoms, meals, reminders, devices, reports, appointments, orders and subscriptions are included.</Muted></Card> : null}<Button title={deletingHealthData ? "Deleting Health Data..." : "Delete Imported Health Data"} disabled={deletingHealthData} onPress={confirmDeleteHealthData} /><Button title="Review Privacy & Terms" onPress={() => navigation.push("Utility", { type: "policies" })} /><Button title="Delete My Account" onPress={confirmDelete} /></ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Data & Security Controls" /><Card><Text style={s.cardTitle}>Authenticated and encrypted</Text><Muted>Health records are scoped to your account. Provider secrets remain on the backend.</Muted><Badge label={healthConsent ? "HEALTH DATA CONSENT ACTIVE" : "HEALTH DATA CONSENT NOT ACTIVE"} tone={healthConsent ? "green" : "amber"} />{healthConsent?.acceptedAt ? <Muted>Accepted {new Date(healthConsent.acceptedAt).toLocaleDateString()}</Muted> : null}</Card><Card><Text style={s.cardTitle}>AI personalization</Text><Muted>{aiConsent ? "Enabled. Turning this off stops future AI requests. Information already sent cannot be recalled." : "Disabled. Enable to use personalized AI guidance and chat."}</Muted><Button title={savingConsent ? "Saving..." : aiConsent ? "Withdraw AI Consent" : "Enable AI Personalization"} disabled={savingConsent} onPress={changeAiConsent} /></Card><Button title="Prepare My Data Export" onPress={exportData} />{data ? <Card><Text style={s.cardTitle}>Export prepared</Text><Muted>Your profile, consents, health snapshots, symptoms, meals, reminders, devices, reports, appointments, orders and subscriptions are included.</Muted></Card> : null}<Button title={deletingHealthData ? "Deleting Health Data..." : "Delete Imported Health Data"} disabled={deletingHealthData} onPress={confirmDeleteHealthData} /><Button title="Review Privacy & Terms" onPress={() => navigation.push("Utility", { type: "policies" })} /><Button title="Delete My Account" onPress={confirmDelete} /></ScrollView></SafeAreaView></Screen>;
 }
 
 function ReminderManageScreen({ navigation, route }: NavProps) {
@@ -888,7 +904,7 @@ function ReminderManageScreen({ navigation, route }: NavProps) {
   const save = async () => {
     try {
       await api.patch(`/tracking/reminders/${item._id}`, {
-        title: name, actionText: action, timesOfDay: [time], relationToMeal: relation, alertsEnabled: alerts,
+        ...(!locked ? { title: name } : {}), actionText: action, timesOfDay: [time], relationToMeal: relation, alertsEnabled: alerts,
         timezone: item.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata",
         ...(!locked && item.category === "treatment" ? { supplementName: name, dosageAmount: Number(amount), dosageUnit: unit } : {})
       });
@@ -897,7 +913,7 @@ function ReminderManageScreen({ navigation, route }: NavProps) {
       Alert.alert("Could not update reminder", (error as Error).message);
     }
   };
-  const remove = () => Alert.alert("Delete reminder?", name, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: async () => { await api.delete(`/tracking/reminders/${item._id}`); navigation.goBack(); } }]);
+  const remove = () => Alert.alert("Delete reminder?", name, [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: async () => { try { await api.delete(`/tracking/reminders/${item._id}`); navigation.goBack(); } catch (error) { Alert.alert("Could not delete reminder", (error as Error).message); } } }]);
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.content}><Back navigation={navigation} title="Manage Reminder" />{locked ? <Card><ShieldCheck color={colors.green} size={20} /><Text selectable style={s.cardTitle}>Clinician-managed treatment</Text><Muted>Dose and treatment details are protected. You can change alert timing or report a concern.</Muted></Card> : null}<Field value={name} onChangeText={setName} editable={!locked} placeholder="Reminder title" /><Field value={action} onChangeText={setAction} placeholder="Reminder action" />{item.category === "treatment" ? <><Field value={amount} onChangeText={setAmount} editable={!locked} keyboardType="decimal-pad" placeholder="Dosage" /><Field value={unit} onChangeText={setUnit} editable={!locked} placeholder="Unit" /></> : null}<Field value={time} onChangeText={setTime} placeholder="Time (HH:mm)" />{["before", "with", "after", "none"].map(value => <RowButton key={value} icon={relation === value ? Check : Utensils} title={`${value[0].toUpperCase()}${value.slice(1)} meal`} subtitle={relation === value ? "Selected" : "Tap to select"} onPress={() => setRelation(value)} />)}<RowButton icon={Bell} title="Reminder alert" subtitle={alerts ? "Enabled" : "Disabled"} onPress={() => setAlerts(value => !value)} /><Button title="Save Changes" onPress={save} /><Button title="Delete Reminder" onPress={remove} /></ScrollView></SafeAreaView></Screen>;
 }
 

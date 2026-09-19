@@ -157,3 +157,22 @@ test("chat uses only the authenticated API and never falls back around consent d
   await assert.rejects(client.sendChatbotMessage("Test question", "wellness"), (error: unknown) => error instanceof ApiError && error.code === "AI_CONSENT_REQUIRED");
   assert.deepEqual(requests, [{ url: "https://api.example.invalid/api/v1/ai/chat", body: { message: "Test question", programKey: "wellness" }, authorization: "Bearer old-access" }]);
 });
+
+test("consent changes invalidate cached AI guidance", async () => {
+  let reads = 0;
+  const client = createApiClient({ storage: storage(), apiUrl: "https://example.invalid", fetcher: async (_url, init) => reply(200, init?.method === "DELETE" ? {} : { revision: ++reads }) });
+  assert.deepEqual(await client.api.get("/ai/insight"), { revision: 1 });
+  assert.deepEqual(await client.api.get("/ai/insight"), { revision: 1 });
+  await client.api.delete("/auth/consent/ai_health_personalization");
+  assert.deepEqual(await client.api.get("/ai/insight"), { revision: 2 });
+});
+
+test("health data deletion clears cached guidance and progress", async () => {
+  let reads = 0;
+  const client = createApiClient({ storage: storage(), apiUrl: "https://example.invalid", fetcher: async (_url, init) => reply(200, init?.method === "DELETE" ? {} : { revision: ++reads }) });
+  await client.api.get("/ai/insight");
+  await client.api.get("/tracking/progress");
+  await client.api.delete("/devices/health-data", { disconnectProviders: true });
+  assert.deepEqual(await client.api.get("/ai/insight"), { revision: 3 });
+  assert.deepEqual(await client.api.get("/tracking/progress"), { revision: 4 });
+});

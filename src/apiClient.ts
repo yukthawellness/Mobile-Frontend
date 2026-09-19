@@ -24,6 +24,11 @@ function cacheTtlFor(path: string) {
 
 function invalidateForMutation(path: string) {
   cacheGeneration += 1;
+  if (path.startsWith("/auth/consent") || path.startsWith("/devices/health-data")) {
+    responseCache.clear();
+    inFlightGets.clear();
+    return;
+  }
   const namespace = `/${path.split("/").filter(Boolean)[0] || ""}`;
   for (const key of responseCache.keys()) if (key.startsWith(namespace)) responseCache.delete(key);
   for (const key of inFlightGets.keys()) if (key.startsWith(namespace)) inFlightGets.delete(key);

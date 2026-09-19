@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../components/Typography";
 import { Bell, Camera, Check, ChevronLeft, Droplets, HeartPulse, Lock, Minus, Plus, Shield, Sparkles } from "lucide-react-native";
@@ -255,12 +255,13 @@ export function AddReminderScreen({ navigation }: any) {
     // A blank title is almost always meant to be the product name.
     if (next && !name.trim()) setName(product.name);
   };
+  const creationAttempt = useRef<{ payload: string; key: string } | null>(null);
   const validTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(time);
   const treatmentValid = category !== "treatment" || (Number(amount) > 0 && Boolean(prescriber.trim()));
   const save = async () => {
     try {
       setBusy(true);
-      await api.post("/tracking/reminders", {
+      const payload = {
         title: name.trim(), category, habitType, actionText: action.trim(),
         ...(minimum && { actionMinimum: minimum.trim() }),
         ...(target && { actionTarget: target.trim() }),
@@ -274,7 +275,10 @@ export function AddReminderScreen({ navigation }: any) {
         source: "user", frequency: "daily", timesOfDay: [time], relationToMeal: relation,
         alertsEnabled: alerts, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Kolkata",
         nutrientStatus: "not_applicable"
-      });
+      };
+      const encoded = JSON.stringify(payload);
+      if (creationAttempt.current?.payload !== encoded) creationAttempt.current = { payload: encoded, key: `reminder-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}` };
+      await api.post("/tracking/reminders", { ...payload, creationKey: creationAttempt.current.key });
       navigation.goBack();
     } catch (e) {
       Alert.alert("Could not save reminder", (e as Error).message);
