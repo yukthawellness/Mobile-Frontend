@@ -1,4 +1,4 @@
-{
+ {
   "expo": {
     "name": "Yuktha Wellness",
     "owner": "yukthawellness",
@@ -14,7 +14,7 @@
     "ios": {
       "icon": "./assets/AppIcon.icon",
       "supportsTablet": false,
-      "bundleIdentifier": "com.yuktha.health",
+      "bundleIdentifier":"com.yuktha.health",
       "buildNumber": "1",
       "usesAppleSignIn": false,
       "config": {
@@ -58,8 +58,8 @@
         "backgroundColor": "#FFFFFF"
       },
       "permissions": [
-        "CAMERA",
-        "RECORD_AUDIO",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
         "POST_NOTIFICATIONS",
         "android.permission.health.READ_STEPS",
         "android.permission.health.READ_HEART_RATE",
@@ -118,8 +118,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow Yuktha to select blood report images for your health assessment.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "cameraPermission": "Allow Yuktha to capture meal photos.",
+          "microphonePermission": "Allow Yuktha to use your microphone for video consultations."
         }
       ],
       "expo-background-task",
