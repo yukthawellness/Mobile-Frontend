@@ -134,8 +134,8 @@ export function CaricatureCard({ state, onChange }: { state: CaricatureState | n
       : null}
 
     <Text selectable style={s.consent}>
-      Your photo is sent to our AI image provider to draw the avatar, and nothing else about you goes with it.
-      Your photo and the drawings are stored privately, never shown to anyone else, and deleted the moment you remove them.
+      Your photo is sent to OpenAI to draw the avatar; no health data or account details go with it.
+      Yuktha stores your photo and drawings privately and deletes those copies when you remove the avatar. OpenAI handles the photo under its own data policies.
       This is optional — the illustrated character works exactly the same.
     </Text>
 

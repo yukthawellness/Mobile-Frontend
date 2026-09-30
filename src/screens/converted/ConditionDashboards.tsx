@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../../components/Typography";
-import { Flame, Flower2, HeartPulse, ShieldAlert, Sparkles, Waves } from "lucide-react-native";
+import { Activity, CheckCircle2, Flame, Flower2, HeartPulse, Moon, ShieldAlert, Sparkles, Waves, Zap } from "lucide-react-native";
 import { api } from "../../api";
 import { Card, GlassCard, Muted, Screen } from "../../components";
 import { BarRow, RingGauge, StatTile } from "../../components/dataViz";
 import { colors, radius } from "../../theme";
+import { ProgressAvatar, ProgressMood } from "../../components/ProgressAvatar";
 import { Back, NavProps, ProgramIcon, styles as s } from "./screenShared";
 import {
   BiomarkerSection, BodyCompositionSection, GlucoseSection, HealthScoreSection, HighestImpactSection,
@@ -22,7 +23,7 @@ export type DashboardHeroProps = {
   adherencePct: number | null;
   guidanceSummary?: string;
   nextAppointmentAt?: string | null;
-  metrics: { steps?: number | null; sleepHours?: number | null; restingHeartRateBpm?: number | null; activeEnergyKcal?: number | null; systolicMmHg?: number | null; diastolicMmHg?: number | null };
+  metrics: { steps?: number | null; sleepHours?: number | null; restingHeartRateBpm?: number | null; activeEnergyKcal?: number | null; systolicMmHg?: number | null; diastolicMmHg?: number | null; latestGlucoseMgDl?: number | null; hrvMs?: number | null };
   hideCta?: boolean;
 };
 
@@ -59,7 +60,7 @@ function HeroShell({ icon: Icon, tone, eyebrow, title, healthScore, statusLine, 
       {healthScore != null ? <RingGauge value={healthScore} color={tone} caption="Health score" /> : null}
     </View>
     {children}
-    {hideCta ? null : <Pressable accessibilityRole="button" onPress={() => navigation.push("ConditionDashboard", { programKey })} style={[styles.cta, { backgroundColor: tone }]}><Text style={styles.ctaText}>View Full Dashboard</Text></Pressable>}
+    {hideCta ? null : <Pressable accessibilityRole="button" onPress={() => navigation.push("ConditionDashboard", { programKey })} style={[styles.cta, { backgroundColor: colors.coral }]}><Text style={styles.ctaText}>View Full Dashboard</Text></Pressable>}
   </GlassCard>;
 }
 
@@ -174,6 +175,70 @@ export function ConditionDashboardHero(props: DashboardHeroProps) {
   const Hero = HERO_BY_PROGRAM[props.programKey] || WellnessDashboardHero;
   return <Hero {...props} />;
 }
+
+export function HealthOverviewDashboard({ navigation, programKey, programName, healthScore, adherencePct, guidanceSummary, metrics, metabolicScore, sleepHrvScore, adherenceDays, avatarMood = "resting", avatarImageUrl }: DashboardHeroProps & { metabolicScore?: number | null; sleepHrvScore?: number | null; adherenceDays?: number | null; avatarMood?: ProgressMood; avatarImageUrl?: string | null }) {
+  const hasMetabolicData = metrics.latestGlucoseMgDl != null || metrics.restingHeartRateBpm != null || metrics.systolicMmHg != null;
+  const hasSleepHrvData = metrics.sleepHours != null || metrics.hrvMs != null;
+  const metricRows = [
+    { label: "Sleep", value: metrics.sleepHours == null ? "No reading" : `${fmt(metrics.sleepHours, 1)} hr`, detail: metrics.sleepHours == null ? "Connect a health source" : "Last 24 hours", icon: Moon, tone: colors.primary },
+    { label: "Blood glucose", value: metrics.latestGlucoseMgDl == null ? "No reading" : `${Math.round(metrics.latestGlucoseMgDl)} mg/dL`, detail: metrics.latestGlucoseMgDl == null ? "Connect a glucose monitor" : "Most recent reading", icon: Waves, tone: colors.crimson },
+    { label: "Metabolic score", value: !hasMetabolicData || metabolicScore == null ? "--" : `${Math.round(metabolicScore)}/100`, detail: hasMetabolicData ? "Estimate from health data" : "Connect glucose or heart-rate data", icon: Flame, tone: colors.gold },
+    { label: "Sleep & HRV estimate", value: !hasSleepHrvData || sleepHrvScore == null ? "--" : `${Math.round(sleepHrvScore)}/100`, detail: hasSleepHrvData ? "Not a stress diagnosis" : "Connect sleep or HRV data", icon: Activity, tone: colors.sage },
+    { label: "Active energy", value: metrics.activeEnergyKcal == null ? "No reading" : `${Math.round(metrics.activeEnergyKcal)} kcal`, detail: metrics.activeEnergyKcal == null ? "Connect a health source" : "Today", icon: Zap, tone: colors.green },
+    { label: "Routine completion", value: adherencePct == null ? "--" : `${Math.round(adherencePct)}%`, detail: adherenceDays == null ? "Scheduled reminders" : `Scheduled reminders, ${adherenceDays} days`, icon: CheckCircle2, tone: colors.primary }
+  ];
+
+  return <GlassCard contentStyle={{ gap: 14 }}>
+    <View style={overviewStyles.top}>
+      <View style={{ flex: 1 }}>
+        <Text selectable style={overviewStyles.eyebrow}>{programName.toUpperCase()}</Text>
+        <Text selectable style={overviewStyles.title}>Your health today</Text>
+        <Muted>Readings appear when a supported source is connected.</Muted>
+      </View>
+      {healthScore == null
+        ? <View style={overviewStyles.emptyScore}><Text selectable style={overviewStyles.emptyScoreValue}>--</Text><Muted>out of 100</Muted></View>
+        : <RingGauge value={healthScore} color={colors.green} caption="Wellness score" />}
+    </View>
+
+    <View style={overviewStyles.avatarStage}>
+      <ProgressAvatar mood={avatarMood} size={72} imageUrl={avatarImageUrl} />
+    </View>
+
+    <View style={overviewStyles.grid}>
+      {metricRows.map(({ label, value, detail, icon: Icon, tone }) => <View key={label} style={overviewStyles.metric}>
+        <View style={overviewStyles.metricHead}><Icon color={tone} size={16} /><Text selectable style={overviewStyles.metricLabel}>{label}</Text></View>
+        <Text selectable style={[overviewStyles.metricValue, value === "No reading" && overviewStyles.missingValue]}>{value}</Text>
+        <Muted>{detail}</Muted>
+      </View>)}
+    </View>
+
+    {guidanceSummary ? <View style={overviewStyles.insight}>
+      <Sparkles color={colors.gold} size={17} />
+      <View style={{ flex: 1, gap: 3 }}><Text selectable style={overviewStyles.insightLabel}>TODAY&apos;S INSIGHT</Text><Muted>{guidanceSummary}</Muted></View>
+    </View> : null}
+
+    <Pressable accessibilityRole="button" onPress={() => navigation.push("ConditionDashboard", { programKey })} style={[styles.cta, { backgroundColor: colors.coral }]}>
+      <Text style={styles.ctaText}>View Full Dashboard</Text>
+    </Pressable>
+  </GlassCard>;
+}
+
+const overviewStyles = StyleSheet.create({
+  top: { flexDirection: "row", alignItems: "center", gap: 12 },
+  avatarStage: { minHeight: 104, alignItems: "center", justifyContent: "center", backgroundColor: colors.wash, borderRadius: 8, overflow: "hidden" },
+  eyebrow: { color: colors.muted, fontSize: 10, fontWeight: "900", letterSpacing: 0.8 },
+  title: { color: colors.text, fontSize: 20, fontWeight: "800", marginVertical: 3 },
+  emptyScore: { width: 88, height: 88, borderRadius: 44, borderWidth: 8, borderColor: colors.divider, alignItems: "center", justifyContent: "center" },
+  emptyScoreValue: { color: colors.text, fontSize: 22, fontWeight: "800" },
+  grid: { flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 12 },
+  metric: { flexBasis: "46%", flexGrow: 1, minWidth: 130, borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 10, gap: 3 },
+  metricHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  metricLabel: { color: colors.muted, fontSize: 12, fontWeight: "700", flexShrink: 1 },
+  metricValue: { color: colors.text, fontSize: 19, fontWeight: "800", fontVariant: ["tabular-nums"] },
+  missingValue: { color: colors.faint, fontSize: 15 },
+  insight: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 12, backgroundColor: colors.wash, borderRadius: 8 },
+  insightLabel: { color: colors.gold, fontSize: 10, fontWeight: "900", letterSpacing: 0.6 }
+});
 
 const PROGRAM_TITLES: Record<string, string> = { pcos: "PCOS Reversal", metabolic: "Metabolic Reset", metabolic_reset: "Metabolic Reset", diabetes: "Diabetes Care", autoimmune: "Autoimmune Support", beauty: "Beauty & Skin", wellness: "Everyday Wellness" };
 

@@ -96,7 +96,7 @@ export const demoProgress = {
     { key: "hydration", label: "Hydration", tracked: true, met: true, scheduled: 4, completed: 4, pct: 100, detail: "4 of 4 done" },
     { key: "activity", label: "Activity", tracked: true, met: true, scheduled: 100, completed: 100, pct: 100, detail: "8,240 steps" },
     { key: "medicine", label: "Medicine", tracked: true, met: true, scheduled: 1, completed: 1, pct: 100, detail: "1 of 1 done" },
-    { key: "mindset", label: "Mindset", tracked: true, met: false, scheduled: 1, completed: 0, pct: 0, detail: "0 of 1 done" }
+    { key: "mindset", label: "Stress & sleep routines", tracked: true, met: false, scheduled: 1, completed: 0, pct: 0, detail: "0 of 1 done" }
   ],
   metToday: 3,
   trackedToday: 4,

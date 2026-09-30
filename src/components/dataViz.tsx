@@ -19,8 +19,7 @@ export function RingGauge({ value, max = 100, size = 88, strokeWidth = 9, color 
           strokeDasharray={`${circumference} ${circumference}`}
           strokeDashoffset={offset}
           strokeLinecap="round"
-          rotation={-90}
-          origin={`${size / 2}, ${size / 2}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       </Svg>
       <View style={StyleSheet.absoluteFill}><View style={styles.ringCenter}><Text selectable style={[styles.ringText, { fontSize: size * 0.24 }]} numberOfLines={1}>{centerLabel ?? `${Math.round(pct * 100)}%`}</Text></View></View>

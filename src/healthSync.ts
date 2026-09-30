@@ -12,6 +12,7 @@ type Metrics = {
   steps?: number;
   heartRateBpm?: number;
   restingHeartRateBpm?: number;
+  hrvMs?: number;
   sleepHours?: number;
   activeEnergyKcal?: number;
   weightKg?: number;
@@ -40,10 +41,11 @@ async function readAppleHealth(startDate: string, endDate: string): Promise<Metr
   const safeSleep = async () => {
     try { return await health.queryCategorySamples("HKCategoryTypeIdentifierSleepAnalysis", { filter, limit: 0, ascending: true }); } catch { return []; }
   };
-  const [steps, heartRates, resting, sleep, energy, weight, glucose, systolic, diastolic] = await Promise.all([
+  const [steps, heartRates, resting, hrv, sleep, energy, weight, glucose, systolic, diastolic] = await Promise.all([
     safeStatistics("HKQuantityTypeIdentifierStepCount", ["cumulativeSum"], "count"),
     safeStatistics("HKQuantityTypeIdentifierHeartRate", ["discreteAverage"], "count/min"),
     safeStatistics("HKQuantityTypeIdentifierRestingHeartRate", ["mostRecent"], "count/min"),
+    safeStatistics("HKQuantityTypeIdentifierHeartRateVariabilitySDNN", ["mostRecent"], "ms"),
     safeSleep(),
     safeStatistics("HKQuantityTypeIdentifierActiveEnergyBurned", ["cumulativeSum"], "kcal"),
     safeStatistics("HKQuantityTypeIdentifierBodyMass", ["mostRecent"], "kg"),
@@ -63,6 +65,7 @@ async function readAppleHealth(startDate: string, endDate: string): Promise<Metr
     steps: finite(steps?.sumQuantity?.quantity),
     heartRateBpm: finite(heartRates?.averageQuantity?.quantity),
     restingHeartRateBpm: finite(resting?.mostRecentQuantity?.quantity),
+    hrvMs: finite(hrv?.mostRecentQuantity?.quantity),
     sleepHours: sleepMs ? sleepMs / 3_600_000 : undefined,
     activeEnergyKcal: finite(energy?.sumQuantity?.quantity),
     weightKg: finite(weight?.mostRecentQuantity?.quantity),
@@ -77,14 +80,15 @@ async function readHealthConnect(startTime: string, endTime: string): Promise<Me
   const timeRangeFilter = { operator: "between", startTime, endTime } as const;
   const read = async (type: any) => { try { return (await hc.readRecords(type, { timeRangeFilter } as any)).records as any[]; } catch { return []; } };
   const aggregate = async (recordType: any) => { try { return await hc.aggregateRecord({ recordType, timeRangeFilter } as any) as any; } catch { return null; } };
-  const [steps, heartRates, resting, sleep, energy, weights, glucose, pressures] = await Promise.all([
-    aggregate("Steps"), aggregate("HeartRate"), aggregate("RestingHeartRate"), aggregate("SleepSession"), aggregate("ActiveCaloriesBurned"), read("Weight"), read("BloodGlucose"), read("BloodPressure")
+  const [steps, heartRates, resting, sleep, energy, weights, glucose, pressures, hrv] = await Promise.all([
+    aggregate("Steps"), aggregate("HeartRate"), aggregate("RestingHeartRate"), aggregate("SleepSession"), aggregate("ActiveCaloriesBurned"), read("Weight"), read("BloodGlucose"), read("BloodPressure"), read("HeartRateVariabilityRmssd")
   ]);
   const latest = (records: any[]) => [...records].sort((a, b) => new Date(a.time || a.endTime).getTime() - new Date(b.time || b.endTime).getTime()).at(-1);
   return {
     steps: finite(steps?.COUNT_TOTAL),
     heartRateBpm: finite(heartRates?.BPM_AVG),
     restingHeartRateBpm: finite(resting?.BPM_AVG),
+    hrvMs: finite(latest(hrv)?.heartRateVariabilityMillis),
     sleepHours: finite(sleep?.SLEEP_DURATION_TOTAL) ? Number(sleep.SLEEP_DURATION_TOTAL) / 3_600 : undefined,
     activeEnergyKcal: finite(energy?.ACTIVE_CALORIES_TOTAL?.inKilocalories),
     weightKg: finite(latest(weights)?.weight?.inKilograms),

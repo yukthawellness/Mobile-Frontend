@@ -7,7 +7,9 @@ import { useAuth } from "../auth";
 import { Badge, Button, Card, GlassCard, Muted, Screen, Title } from "../components";
 import { demoAdherence, demoHealthSummary, demoProducts, demoReminders, demoRestock } from "../demoData";
 import { syncHealthData } from "../healthSync";
-import { ConditionDashboardHero } from "./converted/ConditionDashboards";
+import type { CaricatureState } from "../components/CaricatureCard";
+import type { ProgressMood } from "../components/ProgressAvatar";
+import { HealthOverviewDashboard } from "./converted/ConditionDashboards";
 import { RestockCard, RestockItem } from "../components/RestockCard";
 import { colors, radius, spacing } from "../theme";
 
@@ -21,6 +23,8 @@ export function HomeScreen({ navigation }: any) {
   const [loadError, setLoadError] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [health, setHealth] = useState<any>(null);
+  const [progressMood, setProgressMood] = useState<ProgressMood>("resting");
+  const [caricature, setCaricature] = useState<CaricatureState | null>(null);
   const [guidance, setGuidance] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
   const [recommendedPrograms, setRecommendedPrograms] = useState<any[]>([]);
@@ -31,6 +35,8 @@ export function HomeScreen({ navigation }: any) {
     setLoadError("");
     if (syncDevice) await syncHealthData().catch(() => undefined);
     const get = syncDevice ? api.getFresh : api.get;
+    void get<{ mood?: ProgressMood }>("/tracking/progress?days=7").then(result => setProgressMood(result.mood || "resting")).catch(() => undefined);
+    void get<CaricatureState>("/users/me/caricature").then(setCaricature).catch(() => undefined);
     const subscriptions = get<any[]>("/subscriptions").then(rows => {
       const active = rows.find(row => row.status === "active" && (!row.currentPeriodEnd || new Date(row.currentPeriodEnd) > new Date())) || null;
       setSubscription(active);
@@ -58,7 +64,6 @@ export function HomeScreen({ navigation }: any) {
   useEffect(() => { loadDashboard().finally(() => setLoading(false)); }, []);
   const refresh = async () => { setRefreshing(true); try { await loadDashboard(true); } finally { setRefreshing(false); } };
   const metrics = health?.metrics || {};
-  const status = health?.analysis?.status || "waiting";
   const score = Number.isFinite(health?.analysis?.score) ? health.analysis.score : null;
   const utility = (type: string) => navigation.push("Utility", { type });
   const programKey = subscription?.programKey || "wellness";
@@ -71,7 +76,6 @@ export function HomeScreen({ navigation }: any) {
   const setupDone = setup.filter(item => item.done).length;
   const todayActions = [
     { title: "Daily tracking", detail: dashboardAdherence ? `${dashboardAdherence.adherencePct}% adherence over ${dashboardAdherence.days} days` : "Log symptoms, meals and medication", action: () => navigation.navigate("Track") },
-    { title: "Personalized guidance", detail: guidance?.summary || "Review today’s nutrition and lifestyle focus", action: () => navigation.push("AIAssistant", { programKey }) },
     ...(nextAppointment ? [{ title: "Upcoming consultation", detail: new Date(nextAppointment.scheduledAt).toLocaleString(), action: () => utility("appointments") }] : [])
   ];
   if (loading) return <Screen><SafeAreaView style={s.center}><ActivityIndicator color={colors.primary} size="large" /><Text selectable style={s.cardTitle}>Preparing your dashboard</Text><Muted>Bringing together your plan, tracking and latest health information.</Muted></SafeAreaView></Screen>;
@@ -81,10 +85,10 @@ export function HomeScreen({ navigation }: any) {
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="white" />}
   >
     <View style={s.row}><View style={{ flex: 1 }}><Muted>Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"},</Muted><Title>{user?.profile?.name || "Yuktha Member"}</Title><Text selectable style={s.date}>{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Ask Yuktha AI" onPress={() => navigation.push("AIAssistant", { programKey })} style={s.aiButton}><Sparkles color="white" size={20} /></Pressable></View>
-    <ConditionDashboardHero navigation={navigation} programKey={programKey} programName={programNames[programKey] || "Everyday Wellness"} healthScore={score} healthStatus={status} adherencePct={dashboardAdherence?.adherencePct ?? null} guidanceSummary={guidance?.summary} nextAppointmentAt={nextAppointment?.scheduledAt ?? null} metrics={metrics} />
+    <HealthOverviewDashboard navigation={navigation} programKey={programKey} programName={programNames[programKey] || "Everyday Wellness"} healthScore={score} healthStatus={health?.analysis?.status || "waiting"} adherencePct={dashboardAdherence?.adherencePct ?? null} adherenceDays={dashboardAdherence?.days ?? null} guidanceSummary={guidance?.summary} metrics={metrics} metabolicScore={health?.analysis?.subScores?.metabolic ?? null} sleepHrvScore={health?.analysis?.subScores?.sleepStress ?? null} avatarMood={progressMood} avatarImageUrl={caricature?.status === "ready" ? caricature.urls[progressMood] : null} />
     {restock.map(item => <RestockCard key={item.id} item={item} onResolved={id => setRestock(list => list.filter(row => row.id !== id))} onOpenCart={() => navigation.navigate("Cart")} />)}
     {loadError ? <Card style={s.notice}><View style={s.iconTitle}><AlertCircle color={colors.gold} size={20} /><Text selectable style={s.cardTitle}>Dashboard partially updated</Text></View><Muted>{loadError}</Muted><Pressable accessibilityRole="button" onPress={() => loadDashboard()} style={s.retry}><RefreshCw color={colors.primary} size={16} /><Text style={s.add}>Try again</Text></Pressable></Card> : null}
-    <GlassCard contentStyle={{ gap: 14 }}><View style={s.row}><View style={{ flex: 1 }}><Muted>TODAY</Muted><Text selectable style={s.sectionTitle}>Your next best actions</Text></View><Text selectable style={s.date}>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</Text></View>{todayActions.map(item => <Pressable key={item.title} accessibilityRole="button" onPress={item.action} style={({ pressed }) => [s.todayRow, pressed && { opacity: .7 }]}><CheckCircle2 color={colors.green} size={21} /><View style={{ flex: 1 }}><Text selectable style={s.todayTitle}>{item.title}</Text><Muted>{item.detail}</Muted></View><ChevronRight color={colors.muted} size={20} /></Pressable>)}</GlassCard>
+    <GlassCard contentStyle={{ gap: 14 }}><View style={s.row}><View style={{ flex: 1 }}><Muted>TODAY&apos;S PLAN</Muted><Text selectable style={s.sectionTitle}>Your next steps</Text></View><Text selectable style={s.date}>{lastUpdated ? `Updated ${lastUpdated.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}</Text></View>{todayActions.map(item => <Pressable key={item.title} accessibilityRole="button" onPress={item.action} style={({ pressed }) => [s.todayRow, pressed && { opacity: .7 }]}><CheckCircle2 color={colors.green} size={21} /><View style={{ flex: 1 }}><Text selectable style={s.todayTitle}>{item.title}</Text><Muted>{item.detail}</Muted></View><ChevronRight color={colors.muted} size={20} /></Pressable>)}</GlassCard>
     {setupDone < setup.length ? <Card><View style={s.row}><View style={{ flex: 1 }}><Text selectable style={s.cardTitle}>Set up your Yuktha experience</Text><Muted>{setupDone} of {setup.length} completed</Muted></View><Text selectable style={s.setupCount}>{Math.round(setupDone / setup.length * 100)}%</Text></View><View style={s.progress}><View style={[s.progressFill, { width: `${setupDone / setup.length * 100}%` }]} /></View>{setup.map(item => <Pressable key={item.label} accessibilityRole="button" onPress={item.action} style={s.setupRow}>{item.done ? <CheckCircle2 color={colors.green} size={20} /> : <Circle color={colors.faint} size={20} />}<Text selectable style={[s.setupText, item.done && s.done]}>{item.label}</Text><ChevronRight color={colors.faint} size={18} /></Pressable>)}</Card> : null}
     {!subscription && recommendedPrograms.length ? <View><Text style={s.cardTitle}>Recommended programs</Text>{recommendedPrograms.map(item => <Pressable key={item._id} onPress={() => navigation.push("ProgramLanding", { programKey: item.key })}><Card><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.tagline}</Muted></Card></Pressable>)}</View> : null}
     <View style={s.quickGrid}>
@@ -113,8 +117,8 @@ export function StoreScreen({ navigation }: any) {
   const categories = ["All", ...Array.from(new Set(items.flatMap(item => (Array.isArray(item.category) ? item.category : [item.category]).filter(Boolean))))];
   const filtered = category === "All" ? items : items.filter(item => (Array.isArray(item.category) ? item.category : [item.category]).includes(category));
   return <Screen><SafeAreaView style={{ flex: 1 }}><View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Wellness Store</Title><Muted>Products selected for your health journey</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Open cart" hitSlop={12} onPress={() => navigation.navigate("Cart")} style={{ position: "relative" }}><ShoppingBag color={colors.rose} />{cartCount > 0 ? <View style={s.cartBadge}><Text style={s.cartBadgeText}>{cartCount}</Text></View> : null}</Pressable></View>
-    {categories.length > 1 ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.categoryRow}>{categories.map(cat => <Pressable key={cat} accessibilityRole="button" onPress={() => setCategory(cat)} style={[s.effortPill, category === cat && s.effortPillActive]}><Text style={s.effortText}>{cat}</Text></Pressable>)}</ScrollView> : null}
-    <FlatList contentInsetAdjustmentBehavior="automatic" data={filtered} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={restock.length ? <View style={s.restockHeader}>{restock.map(item => <RestockCard key={item.id} item={item} onResolved={id => setRestock(list => list.filter(row => row.id !== id))} onOpenCart={() => { loadCartCount(); navigation.navigate("Cart"); }} />)}</View> : null} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={s.productImage}>{item.images?.[0] ? <Image source={{ uri: item.images[0] }} style={s.productImageImg} /> : <ShoppingBag color={colors.rose} size={26} />}{item.isBestSeller ? <View style={s.bestsellerTag}><Badge label="BESTSELLER" tone="rose" /></View> : null}</View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
+    {categories.length > 1 ? <ScrollView horizontal style={s.categoryScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={s.categoryRow}>{categories.map(cat => <Pressable key={cat} accessibilityRole="button" onPress={() => setCategory(cat)} style={[s.effortPill, category === cat && s.effortPillActive]}><Text style={s.effortText}>{cat}</Text></Pressable>)}</ScrollView> : null}
+    <FlatList style={{ flex: 1 }} contentInsetAdjustmentBehavior="automatic" data={filtered} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={restock.length ? <View style={s.restockHeader}>{restock.map(item => <RestockCard key={item.id} item={item} onResolved={id => setRestock(list => list.filter(row => row.id !== id))} onOpenCart={() => { loadCartCount(); navigation.navigate("Cart"); }} />)}</View> : null} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={s.productImage}>{item.images?.[0] ? <Image source={{ uri: item.images[0] }} style={s.productImageImg} /> : <ShoppingBag color={colors.rose} size={26} />}{item.isBestSeller ? <View style={s.bestsellerTag}><Badge label="BESTSELLER" tone="rose" /></View> : null}</View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
 export function TrackScreen({ navigation }: any) {
@@ -268,10 +272,11 @@ const s = StyleSheet.create({
   ,effortPill: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card }
   ,effortPillActive: { borderColor: colors.green, backgroundColor: `${colors.green}1F` }
   ,effortText: { color: colors.text, fontSize: 11, fontWeight: "800", textTransform: "capitalize" }
-  ,categoryRow: { flexDirection: "row", gap: 8, paddingHorizontal: spacing.lg, paddingBottom: 4 }
+  ,categoryScroll: { height: 52, flexGrow: 0, flexShrink: 0, marginBottom: 8 }
+  ,categoryRow: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: spacing.lg }
   ,cartBadge: { position: "absolute", top: -6, right: -6, minWidth: 17, height: 17, borderRadius: 9, backgroundColor: colors.rose, alignItems: "center", justifyContent: "center", paddingHorizontal: 3 }
   ,cartBadgeText: { color: "white", fontSize: 10, fontWeight: "900" }
-  ,productImage: { height: 84, borderRadius: 16, backgroundColor: "rgba(240,90,79,0.10)", alignItems: "center", justifyContent: "center", marginBottom: 10, overflow: "hidden" }
+  ,productImage: { height: 84, borderRadius: 16, backgroundColor: colors.mint, alignItems: "center", justifyContent: "center", marginBottom: 10, overflow: "hidden" }
   ,productImageImg: { width: "100%", height: "100%" }
   ,bestsellerTag: { position: "absolute", top: 8, left: 8 }
 });

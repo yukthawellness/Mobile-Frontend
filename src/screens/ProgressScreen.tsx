@@ -36,14 +36,14 @@ const PILLAR_TONE: Record<string, string> = {
   hydration: "#3E9CC0", activity: colors.green, medicine: colors.primary, mindset: colors.gold
 };
 const MOOD_COPY: Record<ProgressMood, { status: string; tone: string }> = {
-  thriving: { status: "Excellent", tone: colors.green },
-  good: { status: "Good", tone: colors.green },
-  steady: { status: "Steady", tone: colors.gold },
-  slipping: { status: "Needs care", tone: colors.primary },
+  thriving: { status: "On track", tone: colors.green },
+  good: { status: "Good progress", tone: colors.green },
+  steady: { status: "In progress", tone: colors.gold },
+  slipping: { status: "Start small", tone: colors.primary },
   resting: { status: "No data yet", tone: colors.muted }
 };
 const SUB_SCORE_LABEL: Record<string, string> = {
-  metabolic: "Metabolic", lifestyle: "Lifestyle", sleepStress: "Sleep & stress", nutrition: "Nutrition"
+  metabolic: "Metabolic score", lifestyle: "Lifestyle score", sleepStress: "Sleep & HRV score", nutrition: "Nutrition score"
 };
 const SUB_SCORE_TONE: Record<string, string> = {
   metabolic: colors.primary, lifestyle: colors.green, sleepStress: "#3E9CC0", nutrition: colors.gold
@@ -110,11 +110,12 @@ export function ProgressScreen({ navigation }: NavProps) {
         <GlassCard contentStyle={{ gap: 12 }}>
           <View style={st.heroTop}>
             <View style={{ flex: 1 }}>
-              <Text selectable style={st.eyebrow}>OVERALL HEALTH</Text>
+              <Text selectable style={st.eyebrow}>WELLNESS SCORE</Text>
               <Text selectable style={st.score}>
                 {data.score == null ? "--" : data.score}
                 <Text style={st.scoreOutOf}> / 100</Text>
               </Text>
+              <Muted>Based on connected health data. Educational estimate, not a diagnosis.</Muted>
             </View>
             <Badge label={status.status.toUpperCase()} tone={mood === "slipping" ? "rose" : mood === "steady" ? "amber" : mood === "resting" ? "plain" : "green"} />
           </View>
@@ -141,6 +142,7 @@ export function ProgressScreen({ navigation }: NavProps) {
         <CaricatureCard state={caricature} onChange={setCaricature} />
 
         <Text selectable style={st.sectionTitle}>Today&apos;s pillars</Text>
+        <Muted>Stress & sleep routines are reminders you scheduled, such as a wind-down or stress break. They are separate from the Sleep & HRV score below.</Muted>
         <View style={st.pillarGrid}>
           {data.pillars.map(pillar => {
             const Icon = PILLAR_ICON[pillar.key] || Droplets;
@@ -199,7 +201,7 @@ export function ProgressScreen({ navigation }: NavProps) {
               label={SUB_SCORE_LABEL[key]}
               pct={Number((data.subScores as any)[key]) || 0}
               tone={SUB_SCORE_TONE[key]}
-              valueLabel={`${Math.round(Number((data.subScores as any)[key]) || 0)}`}
+              valueLabel={`${Math.round(Number((data.subScores as any)[key]) || 0)}/100`}
             />
           ))}
         </Card> : <Card><Text selectable style={s.cardTitle}>Score breakdown unavailable</Text><Muted>Connect Apple Health or Health Connect to see the four dimensions behind your score.</Muted></Card>}

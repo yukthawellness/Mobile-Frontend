@@ -1,12 +1,15 @@
 import "react-native-gesture-handler";
 import React, { useEffect } from "react";
-import { InteractionManager } from "react-native";
+import { ActivityIndicator, InteractionManager, View } from "react-native";
 import { StatusBar } from "expo-status-bar";
+import { useFonts as useManropeFonts, Manrope_400Regular, Manrope_500Medium, Manrope_600SemiBold, Manrope_700Bold } from "@expo-google-fonts/manrope";
+import { DMMono_400Regular } from "@expo-google-fonts/dm-mono";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "./auth";
 import { AppNavigator } from "./navigation/AppNavigator";
 import { startForegroundHealthSync } from "./healthSync";
 import { initializeObservability, wrapApp } from "./observability";
+import { colors, fonts } from "./theme";
 
 initializeObservability();
 
@@ -44,6 +47,18 @@ function NativeServices() {
 }
 
 function App() {
+  const [fontsLoaded, fontError] = useManropeFonts({
+    [fonts.heading]: Manrope_700Bold,
+    [fonts.title]: Manrope_600SemiBold,
+    [fonts.body]: Manrope_400Regular,
+    [fonts.caption]: Manrope_500Medium,
+    [fonts.label]: DMMono_400Regular
+  });
+
+  if (!fontsLoaded && !fontError) {
+    return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.paper }}><ActivityIndicator color={colors.coral} /></View>;
+  }
+
   return <SafeAreaProvider><AuthProvider><StatusBar style="dark" /><NativeServices /></AuthProvider></SafeAreaProvider>;
 }
 

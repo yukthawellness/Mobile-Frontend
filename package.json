@@ -26,6 +26,8 @@
     "verify:release": "npm run verify && npm run verify:native"
   },
   "dependencies": {
+    "@expo-google-fonts/dm-mono": "^0.4.2",
+    "@expo-google-fonts/manrope": "^0.4.2",
     "@expo/metro-runtime": "~56.0.21",
     "@kingstinct/react-native-healthkit": "^14.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -40,6 +42,7 @@
     "expo-build-properties": "~56.0.27",
     "expo-camera": "~56.0.8",
     "expo-file-system": "~56.0.11",
+    "expo-font": "~56.0.7",
     "expo-image-picker": "~56.0.25",
     "expo-linear-gradient": "~56.0.4",
     "expo-notifications": "~56.0.25",

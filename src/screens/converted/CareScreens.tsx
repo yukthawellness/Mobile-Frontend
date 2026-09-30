@@ -43,7 +43,7 @@ export function TestsScreen({ navigation }: NavProps) {
   }, []);
   const packages = items.slice(0, 8);
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
-    <Header title="Blood Tests & Diagnostics" subtitle="Your diagnostic hub" />
+    <Header title="Blood Tests & Diagnostics" subtitle="Your diagnostic hub" navigation={navigation} />
 
     <GlassCard contentStyle={{ gap: 8 }}>
       <View style={s.visualRow}><View style={s.visualIcon}><FileText color={colors.primary} size={21} /></View><Badge label="NABL LABS" tone="green" /></View>
@@ -100,7 +100,7 @@ const testStyles = StyleSheet.create({
 export function ExpertsScreen({ navigation }: NavProps) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { api.get<any[]>("/telehealth/experts").then(setItems).catch(() => setItems(DEMO_MODE ? demoExperts : [])); }, []);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Consult Experts" subtitle="Doctor, nutritionist and wellness support" />} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ExpertBooking", { item })}><Card><View style={s.visualRow}><View style={[s.visualIcon, item.avatarUrl ? { overflow: "hidden", backgroundColor: "transparent" } : null]}>{item.avatarUrl ? <Image source={{ uri: item.avatarUrl }} style={{ width: "100%", height: "100%" }} /> : <UserRound color={colors.primary} size={21} />}</View><Badge label={item.specialty} tone="purple" /></View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.bioQuote}</Muted><Text style={s.price}>Rs {item.consultationFeeInInr} - {item.sessionLengthMinutes} min</Text></Card></Pressable>} /></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Consult Experts" subtitle="Doctor, nutritionist and wellness support" navigation={navigation} />} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ExpertBooking", { item })}><Card><View style={s.visualRow}><View style={[s.visualIcon, item.avatarUrl ? { overflow: "hidden", backgroundColor: "transparent" } : null]}>{item.avatarUrl ? <Image source={{ uri: item.avatarUrl }} style={{ width: "100%", height: "100%" }} /> : <UserRound color={colors.primary} size={21} />}</View><Badge label={item.specialty} tone="purple" /></View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.bioQuote}</Muted><Text style={s.price}>Rs {item.consultationFeeInInr} - {item.sessionLengthMinutes} min</Text></Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
 export function AIAssistantScreen({ navigation, route }: NavProps) {
@@ -586,7 +586,7 @@ export function DevicePairingScreen({ navigation }: NavProps) {
 
 const profileStyles = StyleSheet.create({
   identityRow: { flexDirection: "row", alignItems: "center", gap: 14 },
-  avatar: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: colors.primary, backgroundColor: "rgba(240,90,79,0.12)", alignItems: "center", justifyContent: "center", overflow: "hidden" },
+  avatar: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.mint, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   avatarImage: { width: "100%", height: "100%" },
   avatarText: { color: colors.primary, fontSize: 24, fontWeight: "900" },
   name: { color: colors.text, fontSize: 19, fontWeight: "800", marginBottom: 2 },
@@ -600,7 +600,7 @@ const profileStyles = StyleSheet.create({
   groupRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
   programRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.wash },
   groupRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.divider },
-  iconWell: { width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(240,90,79,0.10)", alignItems: "center", justifyContent: "center" },
+  iconWell: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.mint, alignItems: "center", justifyContent: "center" },
   rowLabel: { flex: 1, color: colors.text, fontSize: 14, fontWeight: "700" },
   rowSub: { color: colors.faint, fontSize: 11, marginTop: 2 },
   chev: { color: colors.faint, fontSize: 20 },
@@ -929,5 +929,5 @@ function EmergencyContactScreen({ navigation }: NavProps) {
 
 export function NativeHubScreen({ navigation }: NavProps) {
   const rows = [["Wellness", "ProgramDashboard", { programKey: "wellness" }], ["PCOS", "ProgramDashboard", { programKey: "pcos" }], ["Metabolic", "ProgramDashboard", { programKey: "metabolic" }], ["Diabetes", "ProgramDashboard", { programKey: "diabetes" }], ["Autoimmune", "ProgramDashboard", { programKey: "autoimmune" }], ["Beauty", "ProgramDashboard", { programKey: "beauty" }], ["Tests", "Tests", {}], ["Experts", "Experts", {}], ["Video Consult", "Utility", { type: "video" }], ["AI Chatbot", "AIAssistant", {}], ["Food Camera", "Utility", { type: "camera" }], ["Devices", "Utility", { type: "devices" }], ["Privacy & Terms", "Utility", { type: "policies" }]];
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Header title="Native Screen Hub" subtitle="Converted web app features" />{rows.map(([label, screen, params]: any) => <RowButton key={label} title={label} onPress={() => navigation.navigate(screen, params)} />)}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Header title="Native Screen Hub" subtitle="Converted web app features" navigation={navigation} />{rows.map(([label, screen, params]: any) => <RowButton key={label} title={label} onPress={() => navigation.navigate(screen, params)} />)}</ScrollView></SafeAreaView></Screen>;
 }

@@ -10,7 +10,7 @@ import { colors } from "../../theme";
 import { contentFor } from "./dashboardContent";
 import { interpretBiomarker } from "./biomarkerRanges";
 
-const SUBSCORE_LABELS: Record<string, string> = { metabolic: "Metabolic", lifestyle: "Lifestyle", nutrition: "Nutrition", sleepStress: "Sleep & stress" };
+const SUBSCORE_LABELS: Record<string, string> = { metabolic: "Metabolic", lifestyle: "Lifestyle", nutrition: "Nutrition", sleepStress: "Sleep & HRV" };
 const FLAG_TONE: Record<string, string> = { low: colors.gold, normal: colors.green, high: colors.crimson, unknown: colors.faint };
 
 function num(value: unknown, digits = 0) {
@@ -112,16 +112,15 @@ export function BiomarkerSection({ tone, reports }: { tone: string; reports: any
 
 export function LifestyleSection({ tone, analysis, metrics, adherencePct }: { tone: string; analysis: any; metrics: any; adherencePct: number | null }) {
   const sub: Record<string, number> = analysis?.subScores || {};
-  const recovery = adherencePct != null ? adherencePct : sub.sleepStress;
-  const tiles: [string, number | undefined][] = [
-    ["Sleep", sub.sleepStress],
-    ["Activity", sub.lifestyle],
-    ["Metabolic", sub.metabolic],
-    ["Recovery", recovery]
+  const tiles: [string, number | undefined, boolean][] = [
+    ["Sleep & HRV score", sub.sleepStress, false],
+    ["Activity score", sub.lifestyle, false],
+    ["Metabolic score", sub.metabolic, false],
+    ["Routine completion", adherencePct ?? undefined, true]
   ];
-  return <SectionCard icon={Activity} tone={tone} title="Lifestyle optimization" hint="Derived from your latest sync and reminder adherence.">
+  return <SectionCard icon={Activity} tone={tone} title="Lifestyle optimization" hint="Health scores use your latest sync. Routine completion is based on scheduled reminders you completed.">
     <View style={styles.grid}>
-      {tiles.map(([label, value]) => <StatTile key={label} label={label} value={value == null ? "--" : `${Math.round(value)}`} tone={tone} />)}
+      {tiles.map(([label, value, isPercentage]) => <StatTile key={label} label={label} value={value == null ? "--" : isPercentage ? `${Math.round(value)}%` : `${Math.round(value)}/100`} tone={tone} />)}
     </View>
     <View style={styles.grid}>
       <StatTile label="Steps" value={metrics?.steps == null ? "--" : Number(metrics.steps).toLocaleString()} tone={tone} />

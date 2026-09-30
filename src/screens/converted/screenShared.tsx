@@ -89,6 +89,6 @@ export const styles = StyleSheet.create({
   userBubble: { alignSelf: "flex-end", backgroundColor: `${colors.primary}1A`, borderColor: colors.primary },
   inputRow: { flexDirection: "row", gap: 10, alignItems: "center" }
   ,visualRow: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 2 }
-  ,visualIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: "rgba(240,90,79,0.10)", alignItems: "center", justifyContent: "center" }
+  ,visualIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.mint, alignItems: "center", justifyContent: "center" }
   ,programIconBadge: { alignItems: "center", justifyContent: "center", borderWidth: 1 }
 });

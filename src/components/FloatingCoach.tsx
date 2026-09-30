@@ -14,10 +14,10 @@ const ACTIONS: Action[] = [
   { label: "Today's guidance", hint: "Your highest-impact action right now", icon: Sparkles, run: navigation => navigation.navigate("AIAssistant", { prompt: "What is my highest-impact action today?" }) }
 ];
 
-export function FloatingCoach({ navigation }: { navigation: any }) {
+export function FloatingCoach({ navigation, visible = true }: { navigation: any; visible?: boolean }) {
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
-  if (!navigation) return null;
+  if (!navigation || !visible) return null;
   const go = (action: Action) => { setOpen(false); action.run(navigation); };
   return <>
     <Pressable
@@ -57,7 +57,7 @@ const styles = StyleSheet.create({
   sheetTitleRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   sheetTitle: { color: colors.text, fontSize: 17, fontWeight: "900" },
   row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, borderTopWidth: 1, borderTopColor: colors.divider },
-  rowIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(240,90,79,0.12)", alignItems: "center", justifyContent: "center" },
+  rowIcon: { width: 38, height: 38, borderRadius: 19, backgroundColor: colors.mint, alignItems: "center", justifyContent: "center" },
   rowLabel: { color: colors.text, fontSize: 14, fontWeight: "800" },
   rowHint: { color: colors.faint, fontSize: 12, marginTop: 1 },
   disclaimer: { color: colors.faint, fontSize: 10, marginTop: 10, textAlign: "center" }

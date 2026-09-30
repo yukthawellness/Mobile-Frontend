@@ -287,7 +287,7 @@ export function AddReminderScreen({ navigation }: any) {
     }
   };
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={s.wrap}>
-    <Title>Add reminder</Title><Muted>Create one small, realistic action. Treatment reminders must match a clinician’s instructions.</Muted>
+    <Header title="Add reminder" subtitle="Create one small, realistic action. Treatment reminders must match a clinician’s instructions." navigation={navigation} />
     <Muted>REMINDER TYPE</Muted><View style={s.chips}>{(["lifestyle", "nutrition", "treatment", "monitoring"] as const).map(value => <Pressable accessibilityRole="button" key={value} onPress={() => chooseCategory(value)} style={[s.pill, category === value && s.pillActive]}><Text style={[s.pillText, category === value && s.pillTextActive]}>{value}</Text></Pressable>)}</View>
     <Muted>HABIT</Muted><View style={s.chips}>{habits[category].map(value => <Pressable accessibilityRole="button" key={value} onPress={() => chooseHabit(value)} style={[s.pill, habitType === value && s.pillActive]}><Text style={[s.pillText, habitType === value && s.pillTextActive]}>{value}</Text></Pressable>)}</View>
     <Field value={name} onChangeText={setName} placeholder="Reminder title" />
@@ -302,12 +302,12 @@ export function AddReminderScreen({ navigation }: any) {
   </ScrollView></SafeAreaView></Screen>;
 }
 
-export function NotificationsScreen() {
+export function NotificationsScreen({ navigation }: { navigation: any }) {
   const [items, setItems] = useState<any[]>([]);
   const load = () => api.get<any[]>("/notifications").then(setItems).catch(() => setItems(DEMO_MODE ? demoNotifications : []));
   useEffect(() => { load(); }, []);
   const read = async (id: string) => { await api.patch(`/notifications/${id}/read`, {}); load(); };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Notifications" subtitle="Reminders, appointments and health insights" />} ListEmptyComponent={<Card><Bell color={colors.rose} /><Text style={s.cardTitle}>You are all caught up</Text></Card>} renderItem={({ item }) => <Pressable onPress={() => read(item._id)}><Card style={!item.isRead ? s.unread : undefined}><View style={s.iconTitle}><Bell color={item.isRead ? colors.muted : colors.primary} size={19} /><Text style={s.cardTitle}>{item.title}</Text></View><Muted>{item.body}</Muted></Card></Pressable>} /></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Notifications" subtitle="Reminders, appointments and health insights" navigation={navigation} />} ListEmptyComponent={<Card><Bell color={colors.rose} /><Text style={s.cardTitle}>You are all caught up</Text></Card>} renderItem={({ item }) => <Pressable onPress={() => read(item._id)}><Card style={!item.isRead ? s.unread : undefined}><View style={s.iconTitle}><Bell color={item.isRead ? colors.muted : colors.primary} size={19} /><Text style={s.cardTitle}>{item.title}</Text></View><Muted>{item.body}</Muted></Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
 const s = StyleSheet.create({
