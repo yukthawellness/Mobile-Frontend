@@ -6,9 +6,11 @@ const micromatchRequire = createRequire(metroFileMapRequire.resolve("micromatch/
 const braces = micromatchRequire("braces");
 const certificatesRequire = createRequire(require.resolve("@expo/code-signing-certificates/package.json"));
 const forge = certificatesRequire("node-forge");
+const expoRequire = createRequire(require.resolve("expo/package.json"));
 
 assert.equal(require("../vendor/braces/package.json").version, "3.0.4-yuktha.1");
 assert.equal(require("../vendor/node-forge/package.json").version, "1.4.1-yuktha.1");
+assert.equal(expoRequire("node-forge/package.json").version, "1.4.1-yuktha.1");
 
 const nestedPattern = depth => "{".repeat(depth) + "a,b" + "}".repeat(depth);
 assert.doesNotThrow(() => braces(nestedPattern(100)));

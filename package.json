@@ -19,6 +19,7 @@
     "submit:android:production": "npx eas-cli@latest submit --platform android --profile production --latest",
     "typecheck": "tsc --noEmit",
     "test": "node scripts/run-tests.cjs",
+    "postinstall": "node scripts/apply-security-overrides.cjs",
     "test:config": "node scripts/verify-release-config.cjs",
     "test:store-compliance": "node scripts/verify-store-compliance.cjs",
     "test:security-overrides": "node scripts/verify-security-overrides.cjs",
