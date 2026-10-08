@@ -4,7 +4,7 @@ import { Text } from "../../components/Typography";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as ImagePicker from "expo-image-picker";
 import { Activity, Bot, Check, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock3, CreditCard, Edit3, FileUp, FlaskConical, Info, LayoutDashboard, Save, ShieldCheck, Target, Trash2, TriangleAlert, TrendingUp } from "lucide-react-native";
-import { api } from "../../api";
+import { api, DEMO_OFFLINE_MODE } from "../../api";
 import { AssessmentQuestion, AssessmentValue, assessmentDefinitions, serializeAssessment, validateSection, visibleQuestions } from "../../assessmentQuestionnaires";
 import { useAuth } from "../../auth";
 import { Badge, Button, Card, EmptyState, Field, GlassCard, Header, Metric, Muted, RowButton, Screen, Title } from "../../components";
@@ -14,8 +14,6 @@ import { colors } from "../../theme";
 import { uploadReportPhoto, UploadedImage } from "../../uploads";
 import { programCopy } from "./programContent";
 import { Back, Checklist, NavProps, ProgramIcon, styles as s } from "./screenShared";
-
-const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 
 export function ProgramDashboardScreen({ navigation, route }: NavProps) {
   const key = String(route?.params?.programKey || "wellness");
@@ -47,7 +45,7 @@ export function ProgramDashboardScreen({ navigation, route }: NavProps) {
 
 export function ProgramsNativeScreen({ navigation }: NavProps) {
   const [items, setItems] = useState<any[]>([]);
-  useEffect(() => { api.get<any[]>("/programs").then(setItems).catch(() => setItems(DEMO_MODE ? demoPrograms : [])); }, []);
+  useEffect(() => { api.get<any[]>("/programs").then(setItems).catch(() => setItems(DEMO_OFFLINE_MODE ? demoPrograms : [])); }, []);
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id || x.key} contentContainerStyle={s.list}
     ListHeaderComponent={<Header title="Programs" subtitle="Every web program is available as a native journey" />}
     ListEmptyComponent={<EmptyState icon={Activity} title="No programs loaded" body="Check backend connectivity or seed programs." />}
@@ -319,7 +317,7 @@ const planTableStyles = StyleSheet.create({
 export function PlansScreen({ navigation, route }: NavProps) {
   const [plans, setPlans] = useState<any[]>([]);
   const key = String(route?.params?.programKey || "pcos");
-  useEffect(() => { api.get<any[]>(`/programs/${key}/plans`).then(items => setPlans(items.length ? items : (DEMO_MODE ? demoPlans : []))).catch(() => setPlans(DEMO_MODE ? demoPlans : [])); }, [key]);
+  useEffect(() => { api.get<any[]>(`/programs/${key}/plans`).then(items => setPlans(items.length ? items : (DEMO_OFFLINE_MODE ? demoPlans : []))).catch(() => setPlans(DEMO_OFFLINE_MODE ? demoPlans : [])); }, [key]);
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={plans} keyExtractor={x => x._id || x.label} contentContainerStyle={s.list}
     ListHeaderComponent={<><Back navigation={navigation} title="Physical Product Bundles" /><Card><ShieldCheck color={colors.green} size={20} /><Text style={s.cardTitle}>What this payment covers</Text><Muted>Razorpay is used only for physical products delivered to your address and the listed private 1:1 services. Core app and AI features are included with your account and do not require this purchase.</Muted></Card><PlanComparison plans={plans} /></>}
     ListEmptyComponent={<EmptyState icon={CreditCard} title="Bundles unavailable" body="Check backend connectivity or seed physical product bundles." />}

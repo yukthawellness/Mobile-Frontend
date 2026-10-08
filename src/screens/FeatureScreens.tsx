@@ -1,16 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../components/Typography";
-import { Bell, Camera, Check, ChevronLeft, Droplets, HeartPulse, Lock, Minus, Plus, Shield, Sparkles } from "lucide-react-native";
-import { api } from "../api";
+import { Bell, Camera, Check, ChevronLeft, Droplets, HeartPulse, Lock, Minus, Plus, Shield, Sparkles, Trash2 } from "lucide-react-native";
+import { api, DEMO_OFFLINE_MODE } from "../api";
 import { useAuth } from "../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, Screen, Title } from "../components";
 import { RingGauge } from "../components/dataViz";
 import { demoNotifications } from "../demoData";
 import { colors, spacing } from "../theme";
 import { openPublicPolicy, PUBLIC_POLICIES } from "../legal";
-
-const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 
 const initialProfile = {
   name: "", age: "28", gender: "Female", height: "163", weight: "79",
@@ -298,20 +296,99 @@ export function AddReminderScreen({ navigation }: any) {
     <Field value={time} onChangeText={setTime} placeholder="Time (HH:mm)" />
     <Muted>RELATION TO MEAL</Muted><View style={s.chips}>{["before", "with", "after", "none"].map(value => <Pressable accessibilityRole="button" key={value} onPress={() => setRelation(value)} style={[s.pill, relation === value && s.pillActive]}><Text style={[s.pillText, relation === value && s.pillTextActive]}>{value}</Text></Pressable>)}</View>
     <Choice label="Enable reminder alerts" selected={alerts} onPress={() => setAlerts(!alerts)} />
+    <Muted>{alerts ? "An inbox notification is created at this time after the reminder schedule syncs. Device push also requires notification permission." : "This reminder will not create alerts."}</Muted>
     <Button title={busy ? "Saving..." : "Save reminder"} onPress={save} disabled={busy || !name.trim() || !action.trim() || !validTime || !treatmentValid} />
   </ScrollView></SafeAreaView></Screen>;
 }
 
 export function NotificationsScreen({ navigation }: { navigation: any }) {
   const [items, setItems] = useState<any[]>([]);
-  const load = () => api.get<any[]>("/notifications").then(setItems).catch(() => setItems(DEMO_MODE ? demoNotifications : []));
-  useEffect(() => { load(); }, []);
-  const read = async (id: string) => { await api.patch(`/notifications/${id}/read`, {}); load(); };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Notifications" subtitle="Reminders, appointments and health insights" navigation={navigation} />} ListEmptyComponent={<Card><Bell color={colors.rose} /><Text style={s.cardTitle}>You are all caught up</Text></Card>} renderItem={({ item }) => <Pressable onPress={() => read(item._id)}><Card style={!item.isRead ? s.unread : undefined}><View style={s.iconTitle}><Bell color={item.isRead ? colors.muted : colors.primary} size={19} /><Text style={s.cardTitle}>{item.title}</Text></View><Muted>{item.body}</Muted></Card></Pressable>} /></SafeAreaView></Screen>;
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const load = async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      setItems(await api.getFresh<any[]>("/notifications"));
+    } catch (error) {
+      setItems(DEMO_OFFLINE_MODE ? demoNotifications : []);
+      if (!DEMO_OFFLINE_MODE) setLoadError((error as Error).message || "Could not load notifications.");
+    } finally {
+      setLoading(false);
+    }
+  };
+  useEffect(() => {
+    void load();
+    const unsubscribe = navigation.addListener("focus", () => void load());
+    return unsubscribe;
+  }, [navigation]);
+  const read = async (id: string) => {
+    if (busyId) return;
+    setBusyId(id);
+    try {
+      if (!DEMO_OFFLINE_MODE) await api.patch(`/notifications/${id}/read`, {});
+      setItems(current => current.map(item => item._id === id ? { ...item, isRead: true } : item));
+    } catch (error) {
+      Alert.alert("Could not update notification", (error as Error).message);
+    } finally {
+      setBusyId("");
+    }
+  };
+  const remove = (id: string) => Alert.alert("Delete notification?", "This removes it from your notification history.", [
+    { text: "Cancel", style: "cancel" },
+    { text: "Delete", style: "destructive", onPress: async () => {
+      setBusyId(id);
+      try {
+        if (!DEMO_OFFLINE_MODE) await api.delete(`/notifications/${id}`);
+        setItems(current => current.filter(item => item._id !== id));
+      } catch (error) {
+        Alert.alert("Could not delete notification", (error as Error).message);
+      } finally {
+        setBusyId("");
+      }
+    } }
+  ]);
+  const markAllRead = async () => {
+    if (busyId) return;
+    setBusyId("all");
+    try {
+      if (!DEMO_OFFLINE_MODE) await api.post("/notifications/read-all", {});
+      setItems(current => current.map(item => ({ ...item, isRead: true })));
+    } catch (error) {
+      Alert.alert("Could not update notifications", (error as Error).message);
+    } finally {
+      setBusyId("");
+    }
+  };
+  const unreadCount = items.filter(item => !item.isRead).length;
+  const emptyState = loading
+    ? <Card><ActivityIndicator color={colors.primary} /><Muted>Loading notifications…</Muted></Card>
+    : loadError
+      ? <Card><Text style={s.cardTitle}>Could not load notifications</Text><Muted>{loadError}</Muted><Pressable accessibilityRole="button" onPress={() => void load()}><Text style={s.add}>Retry</Text></Pressable></Card>
+      : <Card><Bell color={colors.rose} /><Text style={s.cardTitle}>You are all caught up</Text></Card>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList
+    data={items}
+    keyExtractor={x => x._id}
+    contentContainerStyle={s.list}
+    ListHeaderComponent={<Header title="Notifications" subtitle="Reminders, appointments and health insights" navigation={navigation} right={unreadCount > 0 ? <Pressable accessibilityRole="button" disabled={Boolean(busyId)} onPress={() => void markAllRead}><Text style={s.add}>Mark all read</Text></Pressable> : undefined} />}
+    ListEmptyComponent={emptyState}
+    renderItem={({ item }) => <Card style={!item.isRead ? s.unread : undefined} contentStyle={s.notificationCard}>
+      <View style={s.notificationRow}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Mark ${item.title} as read`} disabled={Boolean(busyId)} onPress={() => void read(item._id)} style={{ flex: 1 }}>
+          <View style={s.iconTitle}><Bell color={item.isRead ? colors.muted : colors.primary} size={19} /><Text style={s.cardTitle}>{item.title}</Text></View>
+          <Muted>{item.body}</Muted>
+        </Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Delete ${item.title}`} disabled={Boolean(busyId)} hitSlop={8} onPress={() => remove(item._id)} style={s.deleteNotification}>
+          <Trash2 color={colors.primary} size={19} />
+        </Pressable>
+      </View>
+    </Card>}
+  /></SafeAreaView></Screen>;
 }
 
 const s = StyleSheet.create({
-  wrap: { flex: 1, padding: spacing.lg, gap: 16 },
+  wrap: { flexGrow: 1, padding: spacing.lg, gap: 16 },
   stepBody: { flexGrow: 1, gap: 16, justifyContent: "center", paddingBottom: 18 },
   progressRow: { flexDirection: "row", gap: 4, marginBottom: 10 },
   dot: { flex: 1, height: 4, borderRadius: 3, backgroundColor: colors.divider },
@@ -340,6 +417,10 @@ const s = StyleSheet.create({
   pillText: { color: colors.muted, fontWeight: "700" },
   pillTextActive: { color: colors.primary },
   unread: { borderColor: colors.primary }
+  ,notificationCard: { gap: 10 }
+  ,notificationRow: { flexDirection: "row", alignItems: "center", gap: 10 }
+  ,deleteNotification: { width: 42, height: 42, alignItems: "center", justifyContent: "center", borderRadius: 12, backgroundColor: colors.wash }
+  ,add: { color: colors.primary, fontWeight: "900", paddingVertical: 8 }
   ,iconTitle: { flexDirection: "row", alignItems: "center", gap: 9 }
   ,optionIcon: { fontSize: 22, marginRight: 2 }
   ,optionDescription: { color: colors.muted, fontSize: 12, marginTop: 2 }
