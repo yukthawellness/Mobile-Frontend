@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../components/Typography";
 import { Activity, AlertCircle, Camera, CheckCircle2, ChevronRight, Circle, ClipboardList, FileText, RefreshCw, Search, ShoppingBag, Sparkles, Stethoscope, Watch } from "lucide-react-native";
-import { api } from "../api";
+import { api, DEMO_OFFLINE_MODE } from "../api";
 import { useAuth } from "../auth";
 import { Badge, Button, Card, GlassCard, Muted, Screen, Title } from "../components";
 import { demoAdherence, demoHealthSummary, demoProducts, demoReminders, demoRestock } from "../demoData";
@@ -13,7 +13,6 @@ import { HealthOverviewDashboard } from "./converted/ConditionDashboards";
 import { RestockCard, RestockItem } from "../components/RestockCard";
 import { colors, radius, spacing } from "../theme";
 
-const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 const formatInr = (value: number | string) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(value) || 0);
 
 export function HomeScreen({ navigation }: any) {
@@ -52,11 +51,11 @@ export function HomeScreen({ navigation }: any) {
       get<RestockItem[]>("/store/restock").then(rows => { setRestock(rows.filter(row => row.due)); }).finally(() => setLoading(false))
     ]);
     const subscriptionsResult = await subscriptions;
-    if (DEMO_MODE && results[1].status === "rejected") setDashboardAdherence(demoAdherence);
-    if (DEMO_MODE && results[3].status === "rejected") setHealth(demoHealthSummary);
-    if (DEMO_MODE && results[4].status === "rejected") setRestock(demoRestock as RestockItem[]);
+    if (DEMO_OFFLINE_MODE && results[1].status === "rejected") setDashboardAdherence(demoAdherence);
+    if (DEMO_OFFLINE_MODE && results[3].status === "rejected") setHealth(demoHealthSummary);
+    if (DEMO_OFFLINE_MODE && results[4].status === "rejected") setRestock(demoRestock as RestockItem[]);
     const failures = (subscriptionsResult ? 0 : 1) + results.filter(result => result.status === "rejected").length;
-    if (DEMO_MODE) setLoadError("");
+    if (DEMO_OFFLINE_MODE) setLoadError("");
     else if (failures === results.length + 1) setLoadError("We couldn’t refresh your dashboard. Check your connection and try again.");
     else if (failures) setLoadError("Some information could not be refreshed. Your available data is shown below.");
     setLastUpdated(new Date());
@@ -110,8 +109,8 @@ export function StoreScreen({ navigation }: any) {
   const loadCartCount = () => api.get<any>("/store/cart").then(cart => setCartCount((cart?.items || []).reduce((sum: number, it: any) => sum + (it.qty || 1), 0))).catch(() => undefined);
   const loadRestock = () => api.get<RestockItem[]>("/store/restock")
     .then(rows => setRestock(rows.filter(row => row.due)))
-    .catch(() => setRestock(DEMO_MODE ? demoRestock as RestockItem[] : []));
-  useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(DEMO_MODE ? demoProducts : [])); loadCartCount(); loadRestock(); }, []);
+    .catch(() => setRestock(DEMO_OFFLINE_MODE ? demoRestock as RestockItem[] : []));
+  useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(DEMO_OFFLINE_MODE ? demoProducts : [])); loadCartCount(); loadRestock(); }, []);
   useEffect(() => { const unsubscribe = navigation.addListener("focus", () => { loadCartCount(); loadRestock(); }); return unsubscribe; }, [navigation]);
   const add = async (item: any) => { try { await api.post("/store/cart/items", { productId: item._id, qty: 1 }); await loadCartCount(); navigation.navigate("Cart"); } catch (error) { Alert.alert("Could not add to cart", (error as Error).message); } };
   const categories = ["All", ...Array.from(new Set(items.flatMap(item => (Array.isArray(item.category) ? item.category : [item.category]).filter(Boolean))))];
@@ -125,12 +124,17 @@ export function TrackScreen({ navigation }: any) {
   const [reminders, setReminders] = useState<any[]>([]);
   const [adherence, setAdherence] = useState<any>(null);
   const [today, setToday] = useState<Record<string, string>>({});
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [savingKey, setSavingKey] = useState("");
   const localDate = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
   const load = async () => {
+    setLoading(true);
+    setLoadError("");
     try {
       const [rows, summary] = await Promise.all([
-        api.get<any[]>("/tracking/reminders"),
-        api.get<any>("/tracking/reminders/adherence?days=7")
+        api.getFresh<any[]>("/tracking/reminders"),
+        api.getFresh<any>("/tracking/reminders/adherence?days=7")
       ]);
       setReminders(rows);
       setAdherence(summary);
@@ -139,14 +143,29 @@ export function TrackScreen({ navigation }: any) {
           .filter((item: any) => item.date === localDate())
           .map((item: any) => [`${item.reminderId}@${item.occurrenceKey || item.scheduledTime || "daily"}`, item.status])
       ));
-    } catch {
-      setReminders(DEMO_MODE ? demoReminders : []);
+    } catch (error) {
+      setAdherence(null);
+      setToday({});
+      setReminders(DEMO_OFFLINE_MODE ? demoReminders : []);
+      if (!DEMO_OFFLINE_MODE) setLoadError((error as Error).message || "Could not load reminders.");
+    } finally {
+      setLoading(false);
     }
   };
-  useEffect(() => { const unsubscribe = navigation.addListener("focus", () => void load()); return unsubscribe; }, [navigation]);
+  useEffect(() => {
+    void load();
+    const unsubscribe = navigation.addListener("focus", () => void load());
+    return unsubscribe;
+  }, [navigation]);
   const checkIn = async (item: any, scheduledTime: string, status: "done" | "taken" | "skipped" | "snoozed", skipReason?: string, effortLevel?: "minimum" | "target" | "stretch") => {
     const key = `${item._id}@${scheduledTime}`;
+    if (savingKey) return false;
+    setSavingKey(key);
     try {
+      if (DEMO_OFFLINE_MODE) {
+        setToday(current => ({ ...current, [key]: status }));
+        return true;
+      }
       await api.post(`/tracking/reminders/${item._id}/check-in`, {
         status,
         occurrenceKey: scheduledTime,
@@ -156,12 +175,16 @@ export function TrackScreen({ navigation }: any) {
         ...(status === "snoozed" && { snoozedUntil: new Date(Date.now() + 15 * 60_000).toISOString() })
       });
       await load();
+      return true;
     } catch (error) {
       Alert.alert("Could not update reminder", (error as Error).message);
+      return false;
+    } finally {
+      setSavingKey("");
     }
   };
   const reportUnsafe = async (item: any, time: string) => {
-    await checkIn(item, time, "skipped", "not_safe");
+    if (!await checkIn(item, time, "skipped", "not_safe")) return;
     Alert.alert(
       "Your safety comes first",
       "Pause this activity or treatment action and contact your qualified clinician for advice. For severe or sudden symptoms such as chest pain, fainting or severe breathlessness, seek urgent medical help.",
@@ -194,11 +217,16 @@ export function TrackScreen({ navigation }: any) {
     <View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Today’s tasks</Title><Muted>Complete what matters today.</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Add reminder" hitSlop={12} onPress={() => navigation.getParent()?.navigate("AddReminder")}><Text style={s.add}>+ Add</Text></Pressable></View>
     {adherence ? <View style={s.adherenceSummary}><Activity color={colors.green} size={18} /><Text selectable style={s.adherenceText}>{adherence.completed || 0} of {adherence.scheduled || 0} complete</Text><Text selectable style={s.date}>{adherence.adherencePct}% consistency</Text></View> : null}
     <FlatList contentInsetAdjustmentBehavior="automatic" data={reminders} keyExtractor={item => item._id} contentContainerStyle={s.list}
-      ListEmptyComponent={<Card><Text selectable style={s.cardTitle}>No reminders yet</Text><Muted>Add one small, realistic action to begin your routine.</Muted></Card>}
+      ListEmptyComponent={loadError
+        ? <Card><Text selectable style={s.cardTitle}>Could not load reminders</Text><Muted>{loadError}</Muted><Pressable accessibilityRole="button" onPress={() => void load()}><Text style={s.add}>Retry</Text></Pressable></Card>
+        : loading
+          ? <Card><Muted>Loading reminders…</Muted></Card>
+          : <Card><Text selectable style={s.cardTitle}>No reminders yet</Text><Muted>Add one small, realistic action to begin your routine.</Muted></Card>}
       renderItem={({ item }) => <Card>
         <Text selectable style={s.cardTitle}>{item.title || item.supplementName}</Text>
         <Muted>{String(item.category || "treatment").toUpperCase()} · {item.actionText || `${item.dosageAmount || ""} ${item.dosageUnit || ""}`.trim()}</Muted>
         {item.treatmentLocked ? <Text selectable style={s.date}>Clinician-managed treatment details</Text> : null}
+        {item.schedulePending ? <Text selectable style={s.date}>Reminder alerts are syncing.</Text> : null}
         {(item.timesOfDay || []).map((time: string) => {
           const key = `${item._id}@${time}`;
           const status = today[key];
@@ -206,8 +234,8 @@ export function TrackScreen({ navigation }: any) {
           return <View key={time} style={s.occurrence}>
             <View style={s.row}><Text selectable style={s.occurrenceTime}>{time}</Text><Text selectable style={s.date}>{status ? status.replaceAll("_", " ") : "Pending"}</Text></View>
             <View style={s.occurrenceActions}>
-              <Pressable accessibilityRole="button" disabled={completed} onPress={() => complete(item, time)} style={[s.completeButton, completed && s.completeButtonDone]}><Text style={[s.completeButtonText, completed && s.completeButtonTextDone]}>{completed ? "Completed" : "Complete"}</Text></Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={`More options for ${item.title || item.supplementName}`} onPress={() => moreActions(item, time)} style={s.moreButton}><Text style={s.moreButtonText}>•••</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={completed || savingKey === key} onPress={() => complete(item, time)} style={[s.completeButton, (completed || savingKey === key) && s.completeButtonDone]}><Text style={[s.completeButtonText, (completed || savingKey === key) && s.completeButtonTextDone]}>{completed ? "Completed" : savingKey === key ? "Saving…" : "Complete"}</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={`More options for ${item.title || item.supplementName}`} disabled={savingKey === key} onPress={() => moreActions(item, time)} style={s.moreButton}><Text style={s.moreButtonText}>•••</Text></Pressable>
             </View>
           </View>;
         })}

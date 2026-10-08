@@ -1,6 +1,6 @@
 import React, { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useState, useRef } from "react";
 import { secureStorage } from "./secureStorage";
-import { api, signOut, clearTokens, saveTokens, isAuthenticationError, onSessionInvalidated } from "./api";
+import { api, signOut, clearTokens, saveTokens, isAuthenticationError, onSessionInvalidated, DEMO_OFFLINE_MODE } from "./api";
 
 export type User = { id: string; email: string; profile?: { name?: string; gender?: string; heightCm?: number; weightKg?: number; goals?: string[]; conditions?: string[]; onboarding?: { completed?: boolean; activity?: string; sleepHours?: number; diet?: string } } };
 type AuthValue = { user: User | null; loading: boolean; startupError: string | null; retrySession: () => Promise<void>; login: (email: string, password: string) => Promise<void>; guestLogin: () => Promise<void>; verifyOtp: (email: string, code: string) => Promise<void>; resetPassword: (email: string, code: string, password: string) => Promise<void>; reload: () => Promise<void>; logout: () => Promise<void> };
@@ -29,7 +29,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
   const [startupError, setStartupError] = useState<string | null>(null);
   const authGeneration = useRef(0);
-  const demoMode = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
+  const demoMode = DEMO_OFFLINE_MODE;
   const reload = useCallback(async () => {
     const generation = authGeneration.current;
     const data = await api.getFresh<User>("/users/me");

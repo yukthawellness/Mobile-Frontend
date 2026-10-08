@@ -76,7 +76,7 @@ function MainTabs({ navigation }: { navigation: any }) {
       <Tabs.Screen name="Tests" getComponent={careScreens.tests} options={{ tabBarIcon: ({ color, size }) => <ListChecks color={color} size={size} /> }} />
       <Tabs.Screen name="Account" getComponent={careScreens.profile} options={{ tabBarIcon: ({ color, size }) => <User color={color} size={size} /> }} />
     </Tabs.Navigator>
-    <FloatingCoach navigation={navigation} visible={activeTab !== "Store"} />
+    <FloatingCoach navigation={navigation} visible={activeTab !== "Store" && activeTab !== "Track"} />
   </View>;
 }
 

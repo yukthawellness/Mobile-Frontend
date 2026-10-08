@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../components/Typography";
 import { Brain, Droplets, Flame, Footprints, Pill, RefreshCw } from "lucide-react-native";
-import { api } from "../api";
+import { api, DEMO_OFFLINE_MODE } from "../api";
 import { demoProgress } from "../demoData";
 import { Badge, Card, GlassCard, Muted, Screen } from "../components";
 import { BarRow } from "../components/dataViz";
@@ -10,8 +10,6 @@ import { ProgressAvatar, ProgressMood } from "../components/ProgressAvatar";
 import { CaricatureCard, CaricatureState } from "../components/CaricatureCard";
 import { colors, radius, spacing } from "../theme";
 import { Back, NavProps, styles as s } from "./converted/screenShared";
-
-const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 
 type Pillar = { key: string; label: string; tracked: boolean; met: boolean; scheduled: number; completed: number; pct: number; detail: string };
 type StreakDay = { date: string; state: "full" | "part" | "miss" | "empty"; met: number; missed: number; tracked: number };
@@ -76,7 +74,7 @@ export function ProgressScreen({ navigation }: NavProps) {
       // The avatar is a nicety: a failure here must never take down the progress page.
       get<CaricatureState>("/users/me/caricature").then(setCaricature).catch(() => undefined);
     } catch (e) {
-      if (DEMO_MODE) { setData(demoProgress as Progress); return; }
+      if (DEMO_OFFLINE_MODE) { setData(demoProgress as Progress); return; }
       setError((e as Error).message || "We could not load your progress.");
     }
   }, []);

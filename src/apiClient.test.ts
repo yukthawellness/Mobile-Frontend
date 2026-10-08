@@ -18,6 +18,46 @@ test("offline startup profile requests retain stored credentials", async () => {
   assert.equal(store.values.get("refreshToken"), "old-refresh");
 });
 
+test("private reminder and notification requests restore a missing access token before sending", async () => {
+  const store = storage();
+  store.values.delete("accessToken");
+  const requests: { path: string; authorization: string | null }[] = [];
+  const client = createApiClient({ storage: store, apiUrl: "https://example.invalid", fetcher: async (url, init) => {
+    const path = new URL(String(url)).pathname;
+    if (path === "/auth/refresh") {
+      requests.push({ path, authorization: new Headers(init?.headers).get("Authorization") });
+      return reply(200, { accessToken: "restored-access", refreshToken: "rotated-refresh" });
+    }
+    requests.push({ path, authorization: new Headers(init?.headers).get("Authorization") });
+    return reply(200, path === "/notifications" ? [] : []);
+  } });
+
+  await client.api.getFresh("/tracking/reminders");
+  await client.api.getFresh("/notifications");
+
+  assert.deepEqual(requests, [
+    { path: "/auth/refresh", authorization: null },
+    { path: "/tracking/reminders", authorization: "Bearer restored-access" },
+    { path: "/notifications", authorization: "Bearer restored-access" }
+  ]);
+  assert.equal(store.values.get("refreshToken"), "rotated-refresh");
+});
+
+test("private requests without a session fail locally instead of sending an unauthenticated request", async () => {
+  const store = storage();
+  store.values.clear();
+  let requests = 0;
+  const client = createApiClient({ storage: store, apiUrl: "https://example.invalid", fetcher: async () => {
+    requests += 1;
+    return reply(401);
+  } });
+
+  await assert.rejects(client.api.getFresh("/notifications"), (error: unknown) =>
+    error instanceof ApiError && error.status === 401 && error.code === "AUTH_REQUIRED"
+  );
+  assert.equal(requests, 0);
+});
+
 test("refresh 503 and timeout retain valid sessions", async () => {
   for (const failure of ["503", "timeout"]) {
     const store = storage();

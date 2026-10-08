@@ -4,7 +4,7 @@ Production server, Firebase Hosting, TestFlight and App Store release instructio
 
 This is the standalone Expo/React Native conversion of the Yuktha Wellness web application. Every screen uses native React Native components and navigation; it is not a WebView wrapper.
 
-The native app is aligned to Expo SDK 56, React Native 0.85, React 19.2 and TypeScript 6. Use Node.js 20.19 or newer. iOS builds require Xcode 26.4 or newer and target iOS 16.4 or newer; Android builds target API 36 through Expo's SDK defaults.
+The native app is aligned to Expo SDK 57, React Native 0.86, React 19.2 and TypeScript 6. Use Node.js 20.19 or newer. iOS builds require Xcode 26.4 or newer and target iOS 16.4 or newer; Android builds target API 36 through Expo's SDK defaults.
 
 ## Run on mobile
 
@@ -29,7 +29,7 @@ Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL` for the backend:
 - iOS simulator: `http://127.0.0.1:4000/api/v1`
 - Physical device: use the development computer's LAN IP
 
-`EXPO_PUBLIC_DEMO_MODE=true` keeps authentication and seeded screen data usable when the backend is unavailable. Set it to `false` for strict production authentication testing.
+Demo authentication and seeded API data are used only when `EXPO_PUBLIC_DEMO_MODE=true` and either no API URL is configured or `EXPO_PUBLIC_DEMO_OFFLINE=true`. If an API URL is configured, the app uses backend authentication and reports API failures instead of showing fake records. Set both demo flags to `false` for production authentication testing.
 
 Set `EXPO_PUBLIC_EAS_PROJECT_ID` to the UUID from the Expo/EAS project. Push delivery also requires APNs credentials for iOS and an FCM V1 service account for Android in the EAS project.
 

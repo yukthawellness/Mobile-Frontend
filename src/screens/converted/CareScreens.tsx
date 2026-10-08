@@ -8,7 +8,7 @@ import { Activity, AlertCircle, Bell, Bluetooth, CalendarDays, Check, CreditCard
 import { WebViewMessageEvent } from "react-native-webview";
 import { paymentOutcome } from "../../paymentState";
 import { disablePeriodicHealthSync } from "../../healthSync";
-import { api, sendChatbotMessage, ApiError } from "../../api";
+import { api, sendChatbotMessage, ApiError, DEMO_OFFLINE_MODE } from "../../api";
 import { useAuth } from "../../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, RowButton, Screen } from "../../components";
 import { Chip } from "../../components/dataViz";
@@ -20,8 +20,6 @@ import { colors, radius, spacing } from "../../theme";
 import { uploadMealPhoto, UploadedImage } from "../../uploads";
 import { Back, NavProps, RazorpayCheckoutModal, readRazorpayMessage, styles as s, useRazorpayOrder } from "./screenShared";
 import { programTrackers } from "./programTrackers";
-
-const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
 
 const TEST_GUIDANCE: { condition: string; panel: string; why: string }[] = [
   { condition: "Diabetes / prediabetes", panel: "Diabetes Panel", why: "HbA1c, fasting & post-meal glucose, insulin and kidney markers." },
@@ -37,7 +35,7 @@ export function TestsScreen({ navigation }: NavProps) {
   const [reports, setReports] = useState<any[]>([]);
   const [insight, setInsight] = useState<any>(null);
   useEffect(() => {
-    api.get<any[]>("/diagnostics/tests").then(setItems).catch(() => setItems(DEMO_MODE ? demoTests : []));
+    api.get<any[]>("/diagnostics/tests").then(setItems).catch(() => setItems(DEMO_OFFLINE_MODE ? demoTests : []));
     api.get<any[]>("/diagnostics/reports").then(setReports).catch(() => setReports([]));
     api.get<any>("/ai/insight").then(setInsight).catch(() => setInsight(null));
   }, []);
@@ -99,7 +97,7 @@ const testStyles = StyleSheet.create({
 
 export function ExpertsScreen({ navigation }: NavProps) {
   const [items, setItems] = useState<any[]>([]);
-  useEffect(() => { api.get<any[]>("/telehealth/experts").then(setItems).catch(() => setItems(DEMO_MODE ? demoExperts : [])); }, []);
+  useEffect(() => { api.get<any[]>("/telehealth/experts").then(setItems).catch(() => setItems(DEMO_OFFLINE_MODE ? demoExperts : [])); }, []);
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Consult Experts" subtitle="Doctor, nutritionist and wellness support" navigation={navigation} />} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ExpertBooking", { item })}><Card><View style={s.visualRow}><View style={[s.visualIcon, item.avatarUrl ? { overflow: "hidden", backgroundColor: "transparent" } : null]}>{item.avatarUrl ? <Image source={{ uri: item.avatarUrl }} style={{ width: "100%", height: "100%" }} /> : <UserRound color={colors.primary} size={21} />}</View><Badge label={item.specialty} tone="purple" /></View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.bioQuote}</Muted><Text style={s.price}>Rs {item.consultationFeeInInr} - {item.sessionLengthMinutes} min</Text></Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
@@ -381,7 +379,7 @@ function FoodAnalysisScreen({ navigation }: NavProps) {
       setAnalysis(await api.post("/ai/food-analysis", { mealName: meal, ingredients, photoPublicId: uploaded?.publicId }));
       setSaved(false);
     } catch (error) {
-      if (DEMO_MODE) setAnalysis(localFoodAnalysis(meal, ingredients));
+      if (DEMO_OFFLINE_MODE) setAnalysis(localFoodAnalysis(meal, ingredients));
       else Alert.alert("Meal analysis unavailable", (error as Error).message);
     } finally { setBusy(false); }
   };
@@ -544,7 +542,7 @@ export function CartScreen({ navigation }: NavProps) {
   const [cart, setCart] = useState<any>(null);
   const [loadError, setLoadError] = useState("");
   useEffect(() => { api.get<any>("/store/cart").then(setCart).catch(error => { setCart(null); setLoadError((error as Error).message); }); }, []);
-  const items = cart?.items || (DEMO_MODE ? demoProducts.slice(0, 2).map((p: any, i) => ({ _id: p._id, productId: p, qty: i + 1, priceAtAddInInr: p.priceInInr })) : []);
+  const items = cart?.items || (DEMO_OFFLINE_MODE ? demoProducts.slice(0, 2).map((p: any, i) => ({ _id: p._id, productId: p, qty: i + 1, priceAtAddInInr: p.priceInInr })) : []);
   const total = items.reduce((sum: number, it: any) => sum + (it.priceAtAddInInr || it.productId?.priceInInr || 0) * it.qty, 0);
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Cart" />{loadError ? <Card><Text style={s.cardTitle}>Cart unavailable</Text><Muted>{loadError}</Muted></Card> : null}{items.map((it: any) => <Card key={it._id}><Text style={s.cardTitle}>{it.productId?.name || "Product"}</Text><Muted>Qty {it.qty}</Muted><Text style={s.price}>Rs {(it.priceAtAddInInr || it.productId?.priceInInr || 0) * it.qty}</Text></Card>)}{!items.length && !loadError ? <Card><Text style={s.cardTitle}>Your cart is empty</Text><Muted>Add a product from the store before checkout.</Muted></Card> : null}{items.length ? <><Card><Text style={s.big}>Rs {total}</Text><Muted>Delivery and final total are verified by the server.</Muted></Card><Button title="Proceed to Checkout" onPress={() => navigation.push("StoreCheckout", { amountInInr: total, items })} /></> : null}</ScrollView></SafeAreaView></Screen>;
 }

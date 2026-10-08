@@ -7,6 +7,16 @@ type CacheEntry = { expiresAt: number; value: unknown };
 const responseCache = new Map<string, CacheEntry>();
 const inFlightGets = new Map<string, Promise<unknown>>();
 let cacheGeneration = 0;
+const publicAuthPaths = new Set([
+  "/auth/otp/request",
+  "/auth/otp/verify",
+  "/auth/register",
+  "/auth/login",
+  "/auth/password/forgot",
+  "/auth/password/reset",
+  "/auth/guest",
+  "/auth/refresh"
+]);
 const session = createSessionStore(storage, () => {
   cacheGeneration += 1;
   responseCache.clear();
@@ -45,8 +55,19 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true, ex
   }
   const generation = expectedGeneration ?? session.generation();
   if (generation !== session.generation()) throw new ApiError("Session changed", 0, "SESSION_CHANGED");
-  const currentAccessToken = await getAccessToken();
+  let currentAccessToken = await getAccessToken();
   if (generation !== session.generation()) throw new ApiError("Session changed", 0, "SESSION_CHANGED");
+  const requestPath = path.split("?", 1)[0];
+  if (!currentAccessToken && !publicAuthPaths.has(requestPath)) {
+    if (await session.get("refreshToken")) {
+      await refreshOnce(generation);
+      currentAccessToken = await getAccessToken();
+    }
+    if (!currentAccessToken) {
+      await session.clear(generation);
+      throw new ApiError("Please sign in to continue.", 401, "AUTH_REQUIRED");
+    }
+  }
   const { response, body } = await fetchJson(`${API_URL}${path}`, {
     ...init,
     headers: { Accept: "application/json", "Content-Type": "application/json", ...(currentAccessToken && { Authorization: `Bearer ${currentAccessToken}` }), ...init.headers }
