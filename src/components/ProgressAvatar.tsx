@@ -5,13 +5,6 @@ import { colors } from "../theme";
 
 export type ProgressMood = "thriving" | "good" | "steady" | "slipping" | "resting";
 
-/**
- * Likeness palette and features.
- *
- * Hand-drawn to resemble the demo account's reference photo — heavy black rectangular
- * glasses, full dark beard, thick wavy hair, patterned off-white shirt. Retune here rather
- * than in the paths below; nothing else in this file assumes particular colours.
- */
 const SKIN = "#B57C51";
 const SKIN_SHADE = "#A06B44";
 const HAIR = "#171210";
@@ -25,24 +18,6 @@ const TROUSER = "#243447";
 const MOUTH = "#6E2F2C";
 const TEETH = "#FFFFFF";
 const INK = colors.text;
-
-const DEMO_MODE = process.env.EXPO_PUBLIC_DEMO_MODE === "true";
-
-/**
- * Illustrated figures for the demo account, bundled so the offline demo build shows a real
- * caricature with no server, API key or consent flow.
- *
- * These are one specific person's likeness, so they are gated behind demo mode and must never
- * become the default character: a real member would otherwise open the app and find a
- * stranger on their dashboard. "thriving" is absent — its source had an office scene baked in
- * that could not be keyed out — so that mood falls through to the drawn character.
- */
-const DEMO_FIGURES: Partial<Record<ProgressMood, number>> = {
-  good: require("../../assets/avatar/good.png"),
-  steady: require("../../assets/avatar/steady.png"),
-  slipping: require("../../assets/avatar/slipping.png"),
-  resting: require("../../assets/avatar/resting.png")
-};
 
 const AURA: Record<ProgressMood, string> = {
   thriving: colors.green,
@@ -143,27 +118,6 @@ export function ProgressAvatar({ mood = "good", size = 150, imageUrl, animate = 
       motionStyle
     ]}>
       <Image source={{ uri: imageUrl }} style={portrait.image} accessibilityLabel={`Your avatar, ${mood}`} resizeMode="cover" />
-    </Animated.View>;
-  }
-
-  const demoFigure = DEMO_MODE ? DEMO_FIGURES[mood] : undefined;
-  if (demoFigure) {
-    return <Animated.View style={[{ width: size, height }, motionStyle]}>
-      <Svg width={size} height={height} viewBox="0 0 120 190" style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Defs>
-          <RadialGradient id="progressAuraFigure" cx="50%" cy="42%" r="55%">
-            <Stop offset="0%" stopColor={AURA[mood]} stopOpacity={0.3} />
-            <Stop offset="100%" stopColor={AURA[mood]} stopOpacity={0} />
-          </RadialGradient>
-        </Defs>
-        <Ellipse cx={60} cy={80} rx={62} ry={70} fill="url(#progressAuraFigure)" />
-      </Svg>
-      <Image
-        source={demoFigure}
-        style={{ width: size, height }}
-        resizeMode="contain"
-        accessibilityLabel={`Your avatar, ${mood}`}
-      />
     </Animated.View>;
   }
 

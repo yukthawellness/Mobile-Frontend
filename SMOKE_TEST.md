@@ -7,8 +7,8 @@ Last verified: 14 July 2026
 - `npm.cmd run typecheck` — passed with no TypeScript errors.
 - `npx.cmd expo-doctor` — 18/18 checks passed.
 - Expo native introspection — New Architecture enabled; iOS HealthKit and background-delivery entitlements generated; Android and iOS identifiers both resolve to `com.yuktha.health`.
-- Android production-mode JavaScript export — passed with `EXPO_PUBLIC_DEMO_MODE=false` and an HTTPS API URL.
-- iOS production-mode JavaScript export — passed with `EXPO_PUBLIC_DEMO_MODE=false` and an HTTPS API URL.
+- Android production-mode JavaScript export — passed with an HTTPS API URL.
+- iOS production-mode JavaScript export — passed with an HTTPS API URL.
 - Backend unit/security/integration tests — 9/9 passed.
 - Backend endpoint/workflow smoke suite — 85/85 passed.
 - Backend production dependency audit — 0 vulnerabilities.
@@ -17,7 +17,7 @@ Last verified: 14 July 2026
 
 ## Alignment corrections included
 
-- Demo authentication is opt-in only through `EXPO_PUBLIC_DEMO_MODE=true`; failed production authentication no longer falls back to a demo user.
+- Authentication always uses backend-issued sessions; failed requests never fall back to a local demo account.
 - A production app without `EXPO_PUBLIC_API_URL` now fails clearly instead of silently using the Android-emulator address.
 - Apple HealthKit uses native statistics and merged sleep intervals to avoid duplicate-source overcounting.
 - Android Health Connect uses aggregate queries for steps, heart rate, resting heart rate, sleep and active calories.

@@ -8,12 +8,11 @@ import { Activity, AlertCircle, Bell, Bluetooth, CalendarDays, Check, CreditCard
 import { WebViewMessageEvent } from "react-native-webview";
 import { paymentOutcome } from "../../paymentState";
 import { disablePeriodicHealthSync } from "../../healthSync";
-import { api, sendChatbotMessage, ApiError, DEMO_OFFLINE_MODE } from "../../api";
+import { api, sendChatbotMessage } from "../../api";
 import { useAuth } from "../../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, RowButton, Screen } from "../../components";
 import { Chip } from "../../components/dataViz";
-import { demoExperts, demoProducts, demoTests } from "../../demoData";
-import { localChat, localFoodAnalysis } from "../../healthLogic";
+import { fallbackProducts, fallbackTests } from "../../catalogueFallbacks";
 import { connectNativeHealthSource, joinAgoraRoom, registerPushNotifications } from "../../integrations";
 import { openPublicPolicy, PUBLIC_POLICIES } from "../../legal";
 import { colors, radius, spacing } from "../../theme";
@@ -35,7 +34,7 @@ export function TestsScreen({ navigation }: NavProps) {
   const [reports, setReports] = useState<any[]>([]);
   const [insight, setInsight] = useState<any>(null);
   useEffect(() => {
-    api.get<any[]>("/diagnostics/tests").then(setItems).catch(() => setItems(DEMO_OFFLINE_MODE ? demoTests : []));
+    api.get<any[]>("/diagnostics/tests").then(setItems).catch(() => setItems(fallbackTests));
     api.get<any[]>("/diagnostics/reports").then(setReports).catch(() => setReports([]));
     api.get<any>("/ai/insight").then(setInsight).catch(() => setInsight(null));
   }, []);
@@ -97,7 +96,7 @@ const testStyles = StyleSheet.create({
 
 export function ExpertsScreen({ navigation }: NavProps) {
   const [items, setItems] = useState<any[]>([]);
-  useEffect(() => { api.get<any[]>("/telehealth/experts").then(setItems).catch(() => setItems(DEMO_OFFLINE_MODE ? demoExperts : [])); }, []);
+  useEffect(() => { api.get<any[]>("/telehealth/experts").then(setItems).catch(() => setItems([])); }, []);
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={<Header title="Consult Experts" subtitle="Doctor, nutritionist and wellness support" navigation={navigation} />} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ExpertBooking", { item })}><Card><View style={s.visualRow}><View style={[s.visualIcon, item.avatarUrl ? { overflow: "hidden", backgroundColor: "transparent" } : null]}>{item.avatarUrl ? <Image source={{ uri: item.avatarUrl }} style={{ width: "100%", height: "100%" }} /> : <UserRound color={colors.primary} size={21} />}</View><Badge label={item.specialty} tone="purple" /></View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.bioQuote}</Muted><Text style={s.price}>Rs {item.consultationFeeInInr} - {item.sessionLengthMinutes} min</Text></Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
@@ -116,11 +115,7 @@ export function AIAssistantScreen({ navigation, route }: NavProps) {
       const reply = await sendChatbotMessage(question, programKey);
       setMessages(v => [...v, { role: "ai", text: reply.text, provider: reply.provider, model: reply.model }]);
     } catch (error) {
-      if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
-        Alert.alert("Chat unavailable", error.message);
-      } else {
-        setMessages(v => [...v, { role: "ai", text: localChat(question, programKey), provider: "local", model: "offline-fallback" }]);
-      }
+      Alert.alert("Chat unavailable", (error as Error).message || "Please try again shortly.");
     } finally { setSending(false); }
   };
   const presetPrompt = typeof route?.params?.prompt === "string" ? route.params.prompt : "";
@@ -361,8 +356,8 @@ function MindfulnessScreen({ navigation }: NavProps) {
 }
 
 function FoodAnalysisScreen({ navigation }: NavProps) {
-  const [meal, setMeal] = useState("Rice dal sabzi");
-  const [analysis, setAnalysis] = useState<any>(localFoodAnalysis("Rice dal sabzi", ["rice", "dal", "sabzi"]));
+  const [meal, setMeal] = useState("");
+  const [analysis, setAnalysis] = useState<any>(null);
   const [saved, setSaved] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [capturedUri, setCapturedUri] = useState("");
@@ -379,14 +374,13 @@ function FoodAnalysisScreen({ navigation }: NavProps) {
       setAnalysis(await api.post("/ai/food-analysis", { mealName: meal, ingredients, photoPublicId: uploaded?.publicId }));
       setSaved(false);
     } catch (error) {
-      if (DEMO_OFFLINE_MODE) setAnalysis(localFoodAnalysis(meal, ingredients));
-      else Alert.alert("Meal analysis unavailable", (error as Error).message);
+      Alert.alert("Meal analysis unavailable", (error as Error).message);
     } finally { setBusy(false); }
   };
   const openCamera = async () => { const granted = permission?.granted || (await requestPermission()).granted; if (granted) setCameraOpen(true); else Alert.alert("Camera permission needed", "Allow camera access to photograph a meal."); };
   const capture = async () => { const photo = await camera.current?.takePictureAsync({ quality: 0.65 }); if (photo?.uri) { setCapturedUri(photo.uri); setUploadedPhoto(null); setSaved(false); setCameraOpen(false); } };
   const save = async () => { try { await api.post("/tracking/meals", { mealName: meal, aiAnalysis: analysis, photoUrl: uploadedPhoto?.secureUrl, photoPublicId: uploadedPhoto?.publicId }); setSaved(true); } catch (error) { Alert.alert("Could not save meal", (error as Error).message); } };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="AI Food Camera" /><Muted>Photograph the meal, confirm its ingredients, then estimate nutrition and glucose impact.</Muted>{cameraOpen ? <><CameraView ref={camera} style={{ height: 320, borderRadius: 20, overflow: "hidden" }} facing="back" /><Button title="Take Photo" onPress={capture} /></> : <Button title={capturedUri ? "Retake Meal Photo" : "Open Camera"} onPress={openCamera} />}{capturedUri ? <Image source={{ uri: capturedUri }} style={{ width: "100%", height: 220, borderRadius: 18 }} resizeMode="cover" /> : null}<Field value={meal} onChangeText={setMeal} placeholder="Confirm meal or ingredients" /><Button title={busy ? "Uploading & analyzing..." : "Analyze Meal"} disabled={busy || !meal.trim()} onPress={analyze} /><Card><Text style={s.big}>{analysis.calories} kcal</Text><Muted>Protein {analysis.proteinG}g - Carbs {analysis.carbsG}g - Fat {analysis.fatG}g</Muted><Badge label={`${analysis.glucoseImpact} glucose impact`.toUpperCase()} tone={analysis.glucoseImpact === "moderate" ? "amber" : "green"} /><Muted>{analysis.recommendation}</Muted>{analysis.analysisWarning ? <Muted>{analysis.analysisWarning}</Muted> : null}</Card><Button title={saved ? "Saved to meal history" : "Save to Meal History"} disabled={saved || busy} onPress={save} /><Button title="View Meal History" onPress={() => navigation.push("Utility", { type: "meal-history" })} /></ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="AI Food Camera" /><Muted>Photograph the meal, confirm its ingredients, then estimate nutrition and glucose impact.</Muted>{cameraOpen ? <><CameraView ref={camera} style={{ height: 320, borderRadius: 20, overflow: "hidden" }} facing="back" /><Button title="Take Photo" onPress={capture} /></> : <Button title={capturedUri ? "Retake Meal Photo" : "Open Camera"} onPress={openCamera} />}{capturedUri ? <Image source={{ uri: capturedUri }} style={{ width: "100%", height: 220, borderRadius: 18 }} resizeMode="cover" /> : null}<Field value={meal} onChangeText={setMeal} placeholder="Confirm meal or ingredients" /><Button title={busy ? "Uploading & analyzing..." : "Analyze Meal"} disabled={busy || !meal.trim()} onPress={analyze} />{analysis ? <><Card><Text style={s.big}>{analysis.calories} kcal</Text><Muted>Protein {analysis.proteinG}g - Carbs {analysis.carbsG}g - Fat {analysis.fatG}g</Muted><Badge label={`${analysis.glucoseImpact} glucose impact`.toUpperCase()} tone={analysis.glucoseImpact === "moderate" ? "amber" : "green"} /><Muted>{analysis.recommendation}</Muted>{analysis.analysisWarning ? <Muted>{analysis.analysisWarning}</Muted> : null}</Card><Button title={saved ? "Saved to meal history" : "Save to Meal History"} disabled={saved || busy} onPress={save} /></> : null}<Button title="View Meal History" onPress={() => navigation.push("Utility", { type: "meal-history" })} /></ScrollView></SafeAreaView></Screen>;
 }
 
 function MealHistoryScreen({ navigation }: NavProps) {
@@ -542,13 +536,14 @@ export function CartScreen({ navigation }: NavProps) {
   const [cart, setCart] = useState<any>(null);
   const [loadError, setLoadError] = useState("");
   useEffect(() => { api.get<any>("/store/cart").then(setCart).catch(error => { setCart(null); setLoadError((error as Error).message); }); }, []);
-  const items = cart?.items || (DEMO_OFFLINE_MODE ? demoProducts.slice(0, 2).map((p: any, i) => ({ _id: p._id, productId: p, qty: i + 1, priceAtAddInInr: p.priceInInr })) : []);
+  const items = cart?.items || [];
   const total = items.reduce((sum: number, it: any) => sum + (it.priceAtAddInInr || it.productId?.priceInInr || 0) * it.qty, 0);
   return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Cart" />{loadError ? <Card><Text style={s.cardTitle}>Cart unavailable</Text><Muted>{loadError}</Muted></Card> : null}{items.map((it: any) => <Card key={it._id}><Text style={s.cardTitle}>{it.productId?.name || "Product"}</Text><Muted>Qty {it.qty}</Muted><Text style={s.price}>Rs {(it.priceAtAddInInr || it.productId?.priceInInr || 0) * it.qty}</Text></Card>)}{!items.length && !loadError ? <Card><Text style={s.cardTitle}>Your cart is empty</Text><Muted>Add a product from the store before checkout.</Muted></Card> : null}{items.length ? <><Card><Text style={s.big}>Rs {total}</Text><Muted>Delivery and final total are verified by the server.</Muted></Card><Button title="Proceed to Checkout" onPress={() => navigation.push("StoreCheckout", { amountInInr: total, items })} /></> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 export function DetailScreen({ navigation, route }: NavProps) {
   const item: any = route?.params?.item || {};
+  const catalogueFallback = String(item._id || "").startsWith("fallback-");
   const isExpert = !!item.consultationFeeInInr;
   const isTest = !!item.turnaroundHours;
   const [expertSlots, setExpertSlots] = useState<{ scheduledAt: string; endsAt: string }[]>([]);
@@ -571,7 +566,7 @@ export function DetailScreen({ navigation, route }: NavProps) {
   const scheduledAt = new Date(isExpert ? selectedSlot : selectedDate); const [hours, minutes] = selectedTime.split(":").map(Number); if (!isExpert) scheduledAt.setHours(hours, minutes, 0, 0);
   const book = async () => { if (booking) return; setBooking(true); try { if (isExpert) { const appointment = await api.post<any>("/telehealth/appointments", { expertId: item._id, scheduledAt: scheduledAt.toISOString(), concern }); if (appointment.status === "confirmed" && appointment.paymentSource === "bundle_credit") { setStatus(`Confirmed with a bundle consultation credit for ${scheduledAt.toLocaleString()}`); return; } navigation.push("Utility", { type: "checkout", appointment, amountInInr: appointment.feeInInr }); return; } await api.post(`/diagnostics/tests/${item._id}/bookings`, { scheduledAt: scheduledAt.toISOString(), collectionType: "home", address: "Saved profile address" }); setStatus(`Booked for ${scheduledAt.toLocaleString()}`); } catch (error) { Alert.alert("Booking failed", (error as Error).message); } finally { setBooking(false); } };
   const heroImage = item.images?.[0] || item.avatarUrl;
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title={item.name || "Detail"} />{heroImage ? <Image source={{ uri: heroImage }} style={{ width: "100%", height: 200, borderRadius: 20 }} resizeMode="cover" /> : null}<Card><Text style={s.big}>{item.name || "Native detail"}</Text><Muted>{item.description || item.tagline || item.bioQuote || "Details are ready."}</Muted>{item.priceInInr ? <Text style={s.price}>Rs {item.priceInInr}</Text> : null}{isExpert ? <><Text style={s.price}>Rs {item.consultationFeeInInr}</Text><Muted>Fee for a private real-time 1:1 consultation. Payment does not unlock digital app features.</Muted></> : null}</Card>{isExpert ? <><Text style={s.cardTitle}>Available consultation times</Text><Muted>Times are shown in your local timezone. Free cancellation is available until {item.cancellationRefundHours ?? 12} hours before the session.</Muted>{slotsError ? <Muted>{slotsError}</Muted> : !expertSlots.length ? <Muted>No consultation times are currently available.</Muted> : null}<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{expertSlots.map(slot => <Pressable key={slot.scheduledAt} onPress={() => setSelectedSlot(slot.scheduledAt)}><Badge label={new Date(slot.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} tone={selectedSlot === slot.scheduledAt ? "rose" : "green"} /></Pressable>)}</View></> : null}{isTest ? <><Text style={s.cardTitle}>Select date</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{dates.map(date => <Pressable key={date.toISOString()} onPress={() => setSelectedDate(date.toISOString())}><Badge label={date.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })} tone={selectedDate === date.toISOString() ? "rose" : "green"} /></Pressable>)}</View><Text style={s.cardTitle}>Available times</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{["09:00", "10:00", "11:30", "14:00", "16:30"].map(time => <Pressable key={time} onPress={() => setSelectedTime(time)}><Badge label={time} tone={selectedTime === time ? "rose" : "green"} /></Pressable>)}</View></> : null}{isExpert ? <Field value={concern} onChangeText={setConcern} placeholder="What would you like help with?" /> : null}{isExpert || isTest ? <Button title={booking ? "Booking..." : isExpert ? "Continue to Consultation Payment" : "Confirm Home Collection"} onPress={book} disabled={booking || (isExpert && !selectedSlot)} /> : <Button title="Continue to Checkout" onPress={() => navigation.push("StoreCheckout", { amountInInr: item.priceInInr || 899, items: [{ productId: item._id, qty: 1 }] })} />}{status ? <Card><Text style={s.cardTitle}>{status}</Text></Card> : null}{isExpert ? <Button title="View My Appointments" onPress={() => navigation.push("Utility", { type: "appointments" })} /> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title={item.name || "Detail"} />{heroImage ? <Image source={{ uri: heroImage }} style={{ width: "100%", height: 200, borderRadius: 20 }} resizeMode="cover" /> : null}<Card><Text style={s.big}>{item.name || "Native detail"}</Text><Muted>{item.description || item.tagline || item.bioQuote || "Details are ready."}</Muted>{item.priceInInr ? <Text style={s.price}>Rs {item.priceInInr}</Text> : null}{isExpert ? <><Text style={s.price}>Rs {item.consultationFeeInInr}</Text><Muted>Fee for a private real-time 1:1 consultation. Payment does not unlock digital app features.</Muted></> : null}{catalogueFallback ? <Muted>Connect to load current availability and booking options.</Muted> : null}</Card>{!catalogueFallback && isExpert ? <><Text style={s.cardTitle}>Available consultation times</Text><Muted>Times are shown in your local timezone. Free cancellation is available until {item.cancellationRefundHours ?? 12} hours before the session.</Muted>{slotsError ? <Muted>{slotsError}</Muted> : !expertSlots.length ? <Muted>No consultation times are currently available.</Muted> : null}<View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{expertSlots.map(slot => <Pressable key={slot.scheduledAt} onPress={() => setSelectedSlot(slot.scheduledAt)}><Badge label={new Date(slot.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} tone={selectedSlot === slot.scheduledAt ? "rose" : "green"} /></Pressable>)}</View></> : null}{!catalogueFallback && isTest ? <><Text style={s.cardTitle}>Select date</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{dates.map(date => <Pressable key={date.toISOString()} onPress={() => setSelectedDate(date.toISOString())}><Badge label={date.toLocaleDateString(undefined, { weekday: "short", day: "numeric" })} tone={selectedDate === date.toISOString() ? "rose" : "green"} /></Pressable>)}</View><Text style={s.cardTitle}>Available times</Text><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{["09:00", "10:00", "11:30", "14:00", "16:30"].map(time => <Pressable key={time} onPress={() => setSelectedTime(time)}><Badge label={time} tone={selectedTime === time ? "rose" : "green"} /></Pressable>)}</View></> : null}{!catalogueFallback && isExpert ? <Field value={concern} onChangeText={setConcern} placeholder="What would you like help with?" /> : null}{!catalogueFallback && (isExpert || isTest) ? <Button title={booking ? "Booking..." : isExpert ? "Continue to Consultation Payment" : "Confirm Home Collection"} onPress={book} disabled={booking || (isExpert && !selectedSlot)} /> : !catalogueFallback ? <Button title="Continue to Checkout" onPress={() => navigation.push("StoreCheckout", { amountInInr: item.priceInInr || 899, items: [{ productId: item._id, qty: 1 }] })} /> : null}{status ? <Card><Text style={s.cardTitle}>{status}</Text></Card> : null}{!catalogueFallback && isExpert ? <Button title="View My Appointments" onPress={() => navigation.push("Utility", { type: "appointments" })} /> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 export function DevicePairingScreen({ navigation }: NavProps) {
@@ -589,10 +584,10 @@ const profileStyles = StyleSheet.create({
   avatarText: { color: colors.primary, fontSize: 24, fontWeight: "900" },
   name: { color: colors.text, fontSize: 19, fontWeight: "800", marginBottom: 2 },
   pillRow: { flexDirection: "row", gap: 8, marginTop: 8, flexWrap: "wrap" },
-  demoGrid: { flexDirection: "row", flexWrap: "wrap", marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.divider, gap: 10 },
-  demoTile: { flexGrow: 1, flexBasis: "20%", alignItems: "center" },
-  demoValue: { color: colors.text, fontSize: 15, fontWeight: "800" },
-  demoLabel: { color: colors.faint, fontSize: 10, marginTop: 2, textTransform: "uppercase", letterSpacing: .4 },
+  profileMetricGrid: { flexDirection: "row", flexWrap: "wrap", marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: colors.divider, gap: 10 },
+  profileMetricTile: { flexGrow: 1, flexBasis: "20%", alignItems: "center" },
+  profileMetricValue: { color: colors.text, fontSize: 15, fontWeight: "800" },
+  profileMetricLabel: { color: colors.faint, fontSize: 10, marginTop: 2, textTransform: "uppercase", letterSpacing: .4 },
   pillWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6 },
   groupLabel: { color: colors.faint, fontSize: 11, fontWeight: "700", textTransform: "uppercase", letterSpacing: .6, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 },
   groupRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
@@ -706,11 +701,11 @@ export function ProfileNativeScreen({ navigation }: NavProps) {
           </View>
         </View>
       </View>
-      {(age || heightCm || weightKg || bmi) ? <View style={profileStyles.demoGrid}>
-        {age ? <View style={profileStyles.demoTile}><Text style={profileStyles.demoValue}>{age}</Text><Text style={profileStyles.demoLabel}>Age</Text></View> : null}
-        {heightCm ? <View style={profileStyles.demoTile}><Text style={profileStyles.demoValue}>{heightCm}cm</Text><Text style={profileStyles.demoLabel}>Height</Text></View> : null}
-        {weightKg ? <View style={profileStyles.demoTile}><Text style={profileStyles.demoValue}>{weightKg}kg</Text><Text style={profileStyles.demoLabel}>Weight</Text></View> : null}
-        {bmi ? <View style={profileStyles.demoTile}><Text style={profileStyles.demoValue}>{bmi}</Text><Text style={profileStyles.demoLabel}>BMI</Text></View> : null}
+      {(age || heightCm || weightKg || bmi) ? <View style={profileStyles.profileMetricGrid}>
+        {age ? <View style={profileStyles.profileMetricTile}><Text style={profileStyles.profileMetricValue}>{age}</Text><Text style={profileStyles.profileMetricLabel}>Age</Text></View> : null}
+        {heightCm ? <View style={profileStyles.profileMetricTile}><Text style={profileStyles.profileMetricValue}>{heightCm}cm</Text><Text style={profileStyles.profileMetricLabel}>Height</Text></View> : null}
+        {weightKg ? <View style={profileStyles.profileMetricTile}><Text style={profileStyles.profileMetricValue}>{weightKg}kg</Text><Text style={profileStyles.profileMetricLabel}>Weight</Text></View> : null}
+        {bmi ? <View style={profileStyles.profileMetricTile}><Text style={profileStyles.profileMetricValue}>{bmi}</Text><Text style={profileStyles.profileMetricLabel}>BMI</Text></View> : null}
       </View> : null}
     </GlassCard>
 
@@ -722,9 +717,9 @@ export function ProfileNativeScreen({ navigation }: NavProps) {
     <GlassCard contentStyle={{ padding: 0 }}>
       <Text style={profileStyles.groupLabel}>Your Journey</Text>
       <View style={profileStyles.journeyGrid}>
-        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{consultationsCount}</Text><Text style={profileStyles.demoLabel}>Consultations</Text></View>
-        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{activePlansCount}</Text><Text style={profileStyles.demoLabel}>Bundles</Text></View>
-        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{monthsAsMember ?? 0}</Text><Text style={profileStyles.demoLabel}>Months</Text></View>
+        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{consultationsCount}</Text><Text style={profileStyles.profileMetricLabel}>Consultations</Text></View>
+        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{activePlansCount}</Text><Text style={profileStyles.profileMetricLabel}>Bundles</Text></View>
+        <View style={profileStyles.journeyTile}><Text style={profileStyles.journeyValue}>{monthsAsMember ?? 0}</Text><Text style={profileStyles.profileMetricLabel}>Months</Text></View>
       </View>
     </GlassCard>
 

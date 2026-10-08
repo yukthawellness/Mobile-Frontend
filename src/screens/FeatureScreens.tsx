@@ -2,20 +2,19 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Pressable, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../components/Typography";
 import { Bell, Camera, Check, ChevronLeft, Droplets, HeartPulse, Lock, Minus, Plus, Shield, Sparkles, Trash2 } from "lucide-react-native";
-import { api, DEMO_OFFLINE_MODE } from "../api";
+import { api } from "../api";
 import { useAuth } from "../auth";
 import { Badge, Button, Card, Field, GlassCard, Header, Muted, Screen, Title } from "../components";
 import { RingGauge } from "../components/dataViz";
-import { demoNotifications } from "../demoData";
 import { colors, spacing } from "../theme";
 import { openPublicPolicy, PUBLIC_POLICIES } from "../legal";
 
 const initialProfile = {
-  name: "", age: "28", gender: "Female", height: "163", weight: "79",
-  goals: [] as string[], activity: "", sleep: "7", conditions: [] as string[],
+  name: "", age: "", gender: "", height: "", weight: "",
+  goals: [] as string[], activity: "", sleep: "", conditions: [] as string[],
   onMedication: null as null | boolean, medications: [] as string[],
   water: "", stress: "", diet: "", cycleRegularity: "",
-  mealsPerDay: "3", allergies: [] as string[], dietHabits: [] as string[],
+  mealsPerDay: "", allergies: [] as string[], dietHabits: [] as string[],
   lastPeriodDate: "", cycleLength: "", flowIntensity: "", cycleSymptoms: [] as string[]
 };
 
@@ -312,8 +311,8 @@ export function NotificationsScreen({ navigation }: { navigation: any }) {
     try {
       setItems(await api.getFresh<any[]>("/notifications"));
     } catch (error) {
-      setItems(DEMO_OFFLINE_MODE ? demoNotifications : []);
-      if (!DEMO_OFFLINE_MODE) setLoadError((error as Error).message || "Could not load notifications.");
+      setItems([]);
+      setLoadError((error as Error).message || "Could not load notifications.");
     } finally {
       setLoading(false);
     }
@@ -327,7 +326,7 @@ export function NotificationsScreen({ navigation }: { navigation: any }) {
     if (busyId) return;
     setBusyId(id);
     try {
-      if (!DEMO_OFFLINE_MODE) await api.patch(`/notifications/${id}/read`, {});
+      await api.patch(`/notifications/${id}/read`, {});
       setItems(current => current.map(item => item._id === id ? { ...item, isRead: true } : item));
     } catch (error) {
       Alert.alert("Could not update notification", (error as Error).message);
@@ -340,7 +339,7 @@ export function NotificationsScreen({ navigation }: { navigation: any }) {
     { text: "Delete", style: "destructive", onPress: async () => {
       setBusyId(id);
       try {
-        if (!DEMO_OFFLINE_MODE) await api.delete(`/notifications/${id}`);
+        await api.delete(`/notifications/${id}`);
         setItems(current => current.filter(item => item._id !== id));
       } catch (error) {
         Alert.alert("Could not delete notification", (error as Error).message);
@@ -353,7 +352,7 @@ export function NotificationsScreen({ navigation }: { navigation: any }) {
     if (busyId) return;
     setBusyId("all");
     try {
-      if (!DEMO_OFFLINE_MODE) await api.post("/notifications/read-all", {});
+      await api.post("/notifications/read-all", {});
       setItems(current => current.map(item => ({ ...item, isRead: true })));
     } catch (error) {
       Alert.alert("Could not update notifications", (error as Error).message);

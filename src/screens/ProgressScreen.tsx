@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, RefreshControl, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../components/Typography";
 import { Brain, Droplets, Flame, Footprints, Pill, RefreshCw } from "lucide-react-native";
-import { api, DEMO_OFFLINE_MODE } from "../api";
-import { demoProgress } from "../demoData";
+import { api } from "../api";
 import { Badge, Card, GlassCard, Muted, Screen } from "../components";
 import { BarRow } from "../components/dataViz";
 import { ProgressAvatar, ProgressMood } from "../components/ProgressAvatar";
@@ -74,7 +73,6 @@ export function ProgressScreen({ navigation }: NavProps) {
       // The avatar is a nicety: a failure here must never take down the progress page.
       get<CaricatureState>("/users/me/caricature").then(setCaricature).catch(() => undefined);
     } catch (e) {
-      if (DEMO_OFFLINE_MODE) { setData(demoProgress as Progress); return; }
       setError((e as Error).message || "We could not load your progress.");
     }
   }, []);

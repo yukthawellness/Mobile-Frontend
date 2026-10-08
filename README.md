@@ -29,7 +29,7 @@ Copy `.env.example` to `.env` and set `EXPO_PUBLIC_API_URL` for the backend:
 - iOS simulator: `http://127.0.0.1:4000/api/v1`
 - Physical device: use the development computer's LAN IP
 
-Demo authentication and seeded API data are used only when `EXPO_PUBLIC_DEMO_MODE=true` and either no API URL is configured or `EXPO_PUBLIC_DEMO_OFFLINE=true`. If an API URL is configured, the app uses backend authentication and reports API failures instead of showing fake records. Set both demo flags to `false` for production authentication testing.
+The app always uses backend authentication and account-scoped data. On API failures, dashboards and personal records show an empty, retryable state rather than fabricated records. Static catalogue fallbacks are limited to programmes, assessments, tests, and products; prices and plans always come from the backend.
 
 Set `EXPO_PUBLIC_EAS_PROJECT_ID` to the UUID from the Expo/EAS project. Push delivery also requires APNs credentials for iOS and an FCM V1 service account for Android in the EAS project.
 
@@ -56,6 +56,10 @@ OPENAI_MODEL=gpt-5.6-terra
 ```
 
 Never put `OPENAI_API_KEY` in an `EXPO_PUBLIC_` variable or the mobile app. OpenAI processing requires the user's optional AI personalization consent. Guidance is cached for 24 hours, while urgent alerts continue to use deterministic server rules immediately.
+
+## AI chat
+
+The mobile assistant sends messages only to the authenticated `POST /api/v1/ai/chat` backend route. The backend requires an active account, AI personalization consent, and an active AI entitlement before forwarding the message and member session to `https://yuktha.com/api/ask/stream`. The provider URL is fixed on the server; do not configure a separate public chatbot URL in the mobile build. Live chat failures are shown to the user rather than replaced with a local response.
 
 ## Verification
 

@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Pressable, RefreshControl, SafeAreaView, ScrollView, StyleSheet, View } from "react-native";
 import { Text } from "../components/Typography";
-import { Activity, AlertCircle, Camera, CheckCircle2, ChevronRight, Circle, ClipboardList, FileText, RefreshCw, Search, ShoppingBag, Sparkles, Stethoscope, Watch } from "lucide-react-native";
-import { api, DEMO_OFFLINE_MODE } from "../api";
+import { Activity, AlertCircle, Camera, CheckCircle2, ChevronRight, Circle, ClipboardList, FileText, RefreshCw, Search, ShoppingBag, Stethoscope, Watch } from "lucide-react-native";
+import { api } from "../api";
 import { useAuth } from "../auth";
 import { Badge, Button, Card, GlassCard, Muted, Screen, Title } from "../components";
-import { demoAdherence, demoHealthSummary, demoProducts, demoReminders, demoRestock } from "../demoData";
+import { fallbackProducts } from "../catalogueFallbacks";
 import { syncHealthData } from "../healthSync";
 import type { CaricatureState } from "../components/CaricatureCard";
 import type { ProgressMood } from "../components/ProgressAvatar";
@@ -51,12 +51,8 @@ export function HomeScreen({ navigation }: any) {
       get<RestockItem[]>("/store/restock").then(rows => { setRestock(rows.filter(row => row.due)); }).finally(() => setLoading(false))
     ]);
     const subscriptionsResult = await subscriptions;
-    if (DEMO_OFFLINE_MODE && results[1].status === "rejected") setDashboardAdherence(demoAdherence);
-    if (DEMO_OFFLINE_MODE && results[3].status === "rejected") setHealth(demoHealthSummary);
-    if (DEMO_OFFLINE_MODE && results[4].status === "rejected") setRestock(demoRestock as RestockItem[]);
     const failures = (subscriptionsResult ? 0 : 1) + results.filter(result => result.status === "rejected").length;
-    if (DEMO_OFFLINE_MODE) setLoadError("");
-    else if (failures === results.length + 1) setLoadError("We couldn’t refresh your dashboard. Check your connection and try again.");
+    if (failures === results.length + 1) setLoadError("We couldn’t refresh your dashboard. Check your connection and try again.");
     else if (failures) setLoadError("Some information could not be refreshed. Your available data is shown below.");
     setLastUpdated(new Date());
   };
@@ -83,7 +79,7 @@ export function HomeScreen({ navigation }: any) {
     contentContainerStyle={s.content}
     refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor="white" />}
   >
-    <View style={s.row}><View style={{ flex: 1 }}><Muted>Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"},</Muted><Title>{user?.profile?.name || "Yuktha Member"}</Title><Text selectable style={s.date}>{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Ask Yuktha AI" onPress={() => navigation.push("AIAssistant", { programKey })} style={s.aiButton}><Sparkles color="white" size={20} /></Pressable></View>
+    <View style={s.row}><View style={{ flex: 1 }}><Muted>Good {new Date().getHours() < 12 ? "morning" : new Date().getHours() < 17 ? "afternoon" : "evening"},</Muted><Title>{user?.profile?.name || "Yuktha Member"}</Title><Text selectable style={s.date}>{new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</Text></View></View>
     <HealthOverviewDashboard navigation={navigation} programKey={programKey} programName={programNames[programKey] || "Everyday Wellness"} healthScore={score} healthStatus={health?.analysis?.status || "waiting"} adherencePct={dashboardAdherence?.adherencePct ?? null} adherenceDays={dashboardAdherence?.days ?? null} guidanceSummary={guidance?.summary} metrics={metrics} metabolicScore={health?.analysis?.subScores?.metabolic ?? null} sleepHrvScore={health?.analysis?.subScores?.sleepStress ?? null} avatarMood={progressMood} avatarImageUrl={caricature?.status === "ready" ? caricature.urls[progressMood] : null} />
     {restock.map(item => <RestockCard key={item.id} item={item} onResolved={id => setRestock(list => list.filter(row => row.id !== id))} onOpenCart={() => navigation.navigate("Cart")} />)}
     {loadError ? <Card style={s.notice}><View style={s.iconTitle}><AlertCircle color={colors.gold} size={20} /><Text selectable style={s.cardTitle}>Dashboard partially updated</Text></View><Muted>{loadError}</Muted><Pressable accessibilityRole="button" onPress={() => loadDashboard()} style={s.retry}><RefreshCw color={colors.primary} size={16} /><Text style={s.add}>Try again</Text></Pressable></Card> : null}
@@ -109,15 +105,22 @@ export function StoreScreen({ navigation }: any) {
   const loadCartCount = () => api.get<any>("/store/cart").then(cart => setCartCount((cart?.items || []).reduce((sum: number, it: any) => sum + (it.qty || 1), 0))).catch(() => undefined);
   const loadRestock = () => api.get<RestockItem[]>("/store/restock")
     .then(rows => setRestock(rows.filter(row => row.due)))
-    .catch(() => setRestock(DEMO_OFFLINE_MODE ? demoRestock as RestockItem[] : []));
-  useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(DEMO_OFFLINE_MODE ? demoProducts : [])); loadCartCount(); loadRestock(); }, []);
+    .catch(() => setRestock([]));
+  useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(fallbackProducts)); loadCartCount(); loadRestock(); }, []);
   useEffect(() => { const unsubscribe = navigation.addListener("focus", () => { loadCartCount(); loadRestock(); }); return unsubscribe; }, [navigation]);
-  const add = async (item: any) => { try { await api.post("/store/cart/items", { productId: item._id, qty: 1 }); await loadCartCount(); navigation.navigate("Cart"); } catch (error) { Alert.alert("Could not add to cart", (error as Error).message); } };
+  const add = async (item: any) => {
+    if (String(item._id).startsWith("fallback-")) {
+      Alert.alert("Catalog unavailable", "Connect to the store to load current product details before adding this item.");
+      return;
+    }
+    try { await api.post("/store/cart/items", { productId: item._id, qty: 1 }); await loadCartCount(); navigation.navigate("Cart"); }
+    catch (error) { Alert.alert("Could not add to cart", (error as Error).message); }
+  };
   const categories = ["All", ...Array.from(new Set(items.flatMap(item => (Array.isArray(item.category) ? item.category : [item.category]).filter(Boolean))))];
   const filtered = category === "All" ? items : items.filter(item => (Array.isArray(item.category) ? item.category : [item.category]).includes(category));
   return <Screen><SafeAreaView style={{ flex: 1 }}><View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Wellness Store</Title><Muted>Products selected for your health journey</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Open cart" hitSlop={12} onPress={() => navigation.navigate("Cart")} style={{ position: "relative" }}><ShoppingBag color={colors.rose} />{cartCount > 0 ? <View style={s.cartBadge}><Text style={s.cartBadgeText}>{cartCount}</Text></View> : null}</Pressable></View>
     {categories.length > 1 ? <ScrollView horizontal style={s.categoryScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={s.categoryRow}>{categories.map(cat => <Pressable key={cat} accessibilityRole="button" onPress={() => setCategory(cat)} style={[s.effortPill, category === cat && s.effortPillActive]}><Text style={s.effortText}>{cat}</Text></Pressable>)}</ScrollView> : null}
-    <FlatList style={{ flex: 1 }} contentInsetAdjustmentBehavior="automatic" data={filtered} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={restock.length ? <View style={s.restockHeader}>{restock.map(item => <RestockCard key={item.id} item={item} onResolved={id => setRestock(list => list.filter(row => row.id !== id))} onOpenCart={() => { loadCartCount(); navigation.navigate("Cart"); }} />)}</View> : null} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={s.productImage}>{item.images?.[0] ? <Image source={{ uri: item.images[0] }} style={s.productImageImg} /> : <ShoppingBag color={colors.rose} size={26} />}{item.isBestSeller ? <View style={s.bestsellerTag}><Badge label="BESTSELLER" tone="rose" /></View> : null}</View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text><Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable></Card></Pressable>} /></SafeAreaView></Screen>;
+    <FlatList style={{ flex: 1 }} contentInsetAdjustmentBehavior="automatic" data={filtered} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={restock.length ? <View style={s.restockHeader}>{restock.map(item => <RestockCard key={item.id} item={item} onResolved={id => setRestock(list => list.filter(row => row.id !== id))} onOpenCart={() => { loadCartCount(); navigation.navigate("Cart"); }} />)}</View> : null} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={s.productImage}>{item.images?.[0] ? <Image source={{ uri: item.images[0] }} style={s.productImageImg} /> : <ShoppingBag color={colors.rose} size={26} />}{item.isBestSeller ? <View style={s.bestsellerTag}><Badge label="BESTSELLER" tone="rose" /></View> : null}</View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text>{String(item._id).startsWith("fallback-") ? <Muted>Connect to load current product availability.</Muted> : <Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable>}</Card></Pressable>} /></SafeAreaView></Screen>;
 }
 
 export function TrackScreen({ navigation }: any) {
@@ -146,8 +149,8 @@ export function TrackScreen({ navigation }: any) {
     } catch (error) {
       setAdherence(null);
       setToday({});
-      setReminders(DEMO_OFFLINE_MODE ? demoReminders : []);
-      if (!DEMO_OFFLINE_MODE) setLoadError((error as Error).message || "Could not load reminders.");
+      setReminders([]);
+      setLoadError((error as Error).message || "Could not load reminders.");
     } finally {
       setLoading(false);
     }
@@ -162,10 +165,6 @@ export function TrackScreen({ navigation }: any) {
     if (savingKey) return false;
     setSavingKey(key);
     try {
-      if (DEMO_OFFLINE_MODE) {
-        setToday(current => ({ ...current, [key]: status }));
-        return true;
-      }
       await api.post(`/tracking/reminders/${item._id}/check-in`, {
         status,
         occurrenceKey: scheduledTime,
@@ -255,7 +254,6 @@ const s = StyleSheet.create({
   list: { padding: spacing.lg, gap: 12, paddingBottom: 110 },
   date: { color: colors.faint, fontSize: 12 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  aiButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
   notice: { borderColor: `${colors.gold}61` },
   retry: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-start" },
   sectionTitle: { color: colors.text, fontSize: 21, fontWeight: "800", marginTop: 3 },

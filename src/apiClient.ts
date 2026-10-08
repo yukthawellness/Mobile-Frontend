@@ -1,7 +1,7 @@
 import { createSessionStore, TokenStorage, Tokens } from "./sessionStore";
 import { ApiError, fetchJson, isAuthenticationError } from "./apiTransport";
 
-export function createApiClient({ storage, apiUrl: API_URL, timeoutMs: API_TIMEOUT_MS = 20_000, demoMode: DEMO_MODE = false, demoOffline: DEMO_OFFLINE = false, fetcher = fetch }: { storage: TokenStorage; apiUrl: string; timeoutMs?: number; demoMode?: boolean; demoOffline?: boolean; fetcher?: typeof fetch }) {
+export function createApiClient({ storage, apiUrl: API_URL, timeoutMs: API_TIMEOUT_MS = 20_000, fetcher = fetch }: { storage: TokenStorage; apiUrl: string; timeoutMs?: number; fetcher?: typeof fetch }) {
 type CacheEntry = { expiresAt: number; value: unknown };
 
 const responseCache = new Map<string, CacheEntry>();
@@ -45,13 +45,8 @@ function invalidateForMutation(path: string) {
 }
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true, expectedGeneration?: number): Promise<T> {
-  if (!API_URL && !DEMO_MODE) {
+  if (!API_URL) {
     throw new Error("The app server is not configured. Please install a build with EXPO_PUBLIC_API_URL set.");
-  }
-  const offlineDemo = DEMO_MODE && (DEMO_OFFLINE || !API_URL);
-  if (offlineDemo) {
-    if ((init.method || "GET") === "GET") throw new Error("Using seeded Yuktha demo data");
-    return {} as T;
   }
   const generation = expectedGeneration ?? session.generation();
   if (generation !== session.generation()) throw new ApiError("Session changed", 0, "SESSION_CHANGED");
@@ -71,7 +66,7 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true, ex
   const { response, body } = await fetchJson(`${API_URL}${path}`, {
     ...init,
     headers: { Accept: "application/json", "Content-Type": "application/json", ...(currentAccessToken && { Authorization: `Bearer ${currentAccessToken}` }), ...init.headers }
-  }, API_TIMEOUT_MS, fetcher);
+  }, requestPath === "/ai/chat" ? 60_000 : API_TIMEOUT_MS, fetcher);
   if (generation !== session.generation()) throw new ApiError("Session changed", 0, "SESSION_CHANGED");
   if (response.status === 401 && retry && !path.startsWith("/auth/")) {
     // A second request may return its old 401 after another request rotated tokens.
