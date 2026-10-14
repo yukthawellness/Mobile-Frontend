@@ -640,8 +640,8 @@ export function ProfileNativeScreen({ navigation }: NavProps) {
   const programName = (key: string) => programs.find(program => program.key === key)?.name || key;
   const daysLeft = (end?: string) => end ? Math.max(0, Math.round((new Date(end).getTime() - Date.now()) / 86400000)) : null;
   const connectedDevices = devices.filter(device => device.status === "connected");
-  const shareApp = () => Share.share({ message: "I'm using Yuktha for my health journey — assessments, AI insights and expert guidance. https://yuktha.app" }).catch(() => undefined);
-  const rateApp = () => Linking.openURL(Platform.OS === "ios" ? "https://apps.apple.com/app/yuktha" : "https://play.google.com/store/apps/details?id=app.yuktha").catch(() => undefined);
+  const shareApp = () => Share.share({ message: "I'm using Yuktha for my health journey — assessments, AI insights and expert guidance. https://www.yuktha.com" }).catch(() => undefined);
+  const rateApp = () => Linking.openURL(Platform.OS === "ios" ? "https://apps.apple.com/app/yuktha" : "https://play.google.com/store/apps/details?id=com.yuktha.health").catch(() => undefined);
 
   const notifPrefs = (user as any)?.notificationPrefs || {};
   const [prefs, setPrefs] = useState({ medicationReminders: notifPrefs.medicationReminders !== false, appointmentAlerts: notifPrefs.appointmentAlerts !== false, healthInsights: notifPrefs.healthInsights !== false });
