@@ -80,7 +80,14 @@
     "plugins": [
       "expo-font",
       "./plugins/withFirebaseAndroid.cjs",
-      "@sentry/react-native",
+      [
+        "@sentry/react-native/expo",
+        {
+          "organization": "yuktha-wellness-ai-pvt-ltd",
+          "project": "react-native",
+          "url": "https://sentry.io/"
+        }
+      ],
       "expo-secure-store",
       "expo-sharing",
       "expo-status-bar",

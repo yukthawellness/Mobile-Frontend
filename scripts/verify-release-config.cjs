@@ -74,7 +74,7 @@ assert.equal(production.web.favicon, "./assets/icon.png");
 assert.equal(production.experiments.reactCompiler, true);
 assert.equal(production.newArchEnabled, undefined);
 assert.equal(production.splash, undefined);
-assert.ok(plugin(production, "@sentry/react-native"));
+assert.ok(plugin(production, "@sentry/react-native/expo"));
 assert.ok(plugin(production, "expo-sharing"));
 assert.ok(plugin(production, "expo-status-bar"));
 assert.ok(plugin(production, "expo-splash-screen"));
