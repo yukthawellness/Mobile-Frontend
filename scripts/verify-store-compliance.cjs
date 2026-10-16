@@ -17,7 +17,7 @@ function sourceFiles(directory) {
   });
 }
 
-assert.equal(pkg.dependencies.expo, "~57.0.28", "Expo SDK 57 must remain pinned to the reconciled release");
+assert.equal(pkg.dependencies.expo, "~57.0.30", "Expo SDK 57 must remain pinned to the reconciled release");
 assert.equal(pkg.dependencies["react-native"], "0.86.3", "React Native must match Expo SDK 57");
 assert.equal(app.ios.privacyManifests.NSPrivacyTracking, false, "Tracking must not be declared without review");
 
