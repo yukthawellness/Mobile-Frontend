@@ -3,34 +3,15 @@ import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
 import { api, sessionGeneration, setHealthSyncOwner } from "./api";
 import { secureStorage } from "./secureStorage";
-
-export const HEALTH_SYNC_TASK = "yuktha-periodic-health-sync";
-let syncRevision = 0;
-const SYNC_INTERVAL_MS = 15 * 60 * 1000;
-
-type Metrics = {
-  steps?: number;
-  heartRateBpm?: number;
-  restingHeartRateBpm?: number;
-  hrvMs?: number;
-  sleepHours?: number;
-  activeEnergyKcal?: number;
-  weightKg?: number;
-  latestGlucoseMgDl?: number;
-  systolicMmHg?: number;
-  diastolicMmHg?: number;
-};
+import { bloodPressure, Metrics, withinAcceptedRanges } from "./healthRanges";
 
 const average = (values: number[]) => values.length ? values.reduce((a, b) => a + b, 0) / values.length : undefined;
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 const finite = (value: unknown) => Number.isFinite(Number(value)) ? Number(value) : undefined;
 
-// The server rejects half a reading, so send the pair or neither. Platforms store the two
-// numbers as separate samples and can easily hand back only one of them.
-const bloodPressure = (systolicMmHg?: number, diastolicMmHg?: number) =>
-  systolicMmHg !== undefined && diastolicMmHg !== undefined && diastolicMmHg < systolicMmHg
-    ? { systolicMmHg, diastolicMmHg }
-    : {};
+export const HEALTH_SYNC_TASK = "yuktha-periodic-health-sync";
+let syncRevision = 0;
+const SYNC_INTERVAL_MS = 15 * 60 * 1000;
 
 async function readAppleHealth(startDate: string, endDate: string): Promise<Metrics> {
   const health = await import("@kingstinct/react-native-healthkit");
@@ -108,7 +89,7 @@ export async function syncHealthData() {
   if (!owner || owner !== user.id || generation !== sessionGeneration()) return { skipped: true, reason: "session_changed" };
   const end = new Date();
   const start = new Date(end.getTime() - 24 * 60 * 60 * 1000);
-  const metrics = Platform.OS === "ios" ? await readAppleHealth(start.toISOString(), end.toISOString()) : await readHealthConnect(start.toISOString(), end.toISOString());
+  const metrics = withinAcceptedRanges(Platform.OS === "ios" ? await readAppleHealth(start.toISOString(), end.toISOString()) : await readHealthConnect(start.toISOString(), end.toISOString()));
   if (!Object.values(metrics).some(value => value !== undefined)) return { skipped: true, reason: "no_health_data" };
   if (revision !== syncRevision || await secureStorage.getItemAsync("healthSyncEnabled") !== "true") return { skipped: true, reason: "disconnected" };
   const result = await api.post<any>("/devices/health/sync", { source: Platform.OS === "ios" ? "apple_health" : "health_connect", capturedAt: end.toISOString(), windowStart: start.toISOString(), windowEnd: end.toISOString(), metrics }, generation);

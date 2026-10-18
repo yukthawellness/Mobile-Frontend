@@ -4,16 +4,14 @@ import { Text } from "../components/Typography";
 import { Activity, AlertCircle, Camera, CheckCircle2, ChevronRight, Circle, ClipboardList, FileText, RefreshCw, Search, ShoppingBag, Stethoscope, Watch } from "lucide-react-native";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { Badge, Button, Card, GlassCard, Muted, Screen, Title } from "../components";
-import { fallbackProducts } from "../catalogueFallbacks";
+import { Badge, Button, Card, EmptyState, GlassCard, Muted, Screen, Title } from "../components";
 import { syncHealthData } from "../healthSync";
 import type { CaricatureState } from "../components/CaricatureCard";
 import type { ProgressMood } from "../components/ProgressAvatar";
 import { HealthOverviewDashboard } from "./converted/ConditionDashboards";
 import { RestockCard, RestockItem } from "../components/RestockCard";
+import { ComingSoon } from "../components/StatusViews";
 import { colors, radius, spacing } from "../theme";
-
-const formatInr = (value: number | string) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Number(value) || 0);
 
 export function HomeScreen({ navigation }: any) {
   const { user } = useAuth();
@@ -97,30 +95,23 @@ export function HomeScreen({ navigation }: any) {
   </ScrollView></SafeAreaView></Screen>;
 }
 
+// The store opens after the early-access test. Until then the tab previews what is coming, with no
+// prices or checkout, and points members at the programs they can use for free today.
+const upcomingStoreCategories = [
+  { title: "Hormone & PCOS support", detail: "Targeted blends for cycle health and energy" },
+  { title: "Metabolic & gut health", detail: "Fibre, probiotics and glucose support" },
+  { title: "Beauty from within", detail: "Collagen, biotin and skin nutrition" },
+  { title: "Sleep & stress", detail: "Magnesium, ashwagandha and night-time support" }
+];
+
 export function StoreScreen({ navigation }: any) {
-  const [items, setItems] = useState<any[]>([]);
-  const [cartCount, setCartCount] = useState(0);
-  const [category, setCategory] = useState("All");
-  const [restock, setRestock] = useState<RestockItem[]>([]);
-  const loadCartCount = () => api.get<any>("/store/cart").then(cart => setCartCount((cart?.items || []).reduce((sum: number, it: any) => sum + (it.qty || 1), 0))).catch(() => undefined);
-  const loadRestock = () => api.get<RestockItem[]>("/store/restock")
-    .then(rows => setRestock(rows.filter(row => row.due)))
-    .catch(() => setRestock([]));
-  useEffect(() => { api.get<any[]>("/store/products").then(setItems).catch(() => setItems(fallbackProducts)); loadCartCount(); loadRestock(); }, []);
-  useEffect(() => { const unsubscribe = navigation.addListener("focus", () => { loadCartCount(); loadRestock(); }); return unsubscribe; }, [navigation]);
-  const add = async (item: any) => {
-    if (String(item._id).startsWith("fallback-")) {
-      Alert.alert("Catalog unavailable", "Connect to the store to load current product details before adding this item.");
-      return;
-    }
-    try { await api.post("/store/cart/items", { productId: item._id, qty: 1 }); await loadCartCount(); navigation.navigate("Cart"); }
-    catch (error) { Alert.alert("Could not add to cart", (error as Error).message); }
-  };
-  const categories = ["All", ...Array.from(new Set(items.flatMap(item => (Array.isArray(item.category) ? item.category : [item.category]).filter(Boolean))))];
-  const filtered = category === "All" ? items : items.filter(item => (Array.isArray(item.category) ? item.category : [item.category]).includes(category));
-  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={[s.header, s.row]}><View style={{ flex: 1 }}><Title>Wellness Store</Title><Muted>Products selected for your health journey</Muted></View><Pressable accessibilityRole="button" accessibilityLabel="Open cart" hitSlop={12} onPress={() => navigation.navigate("Cart")} style={{ position: "relative" }}><ShoppingBag color={colors.rose} />{cartCount > 0 ? <View style={s.cartBadge}><Text style={s.cartBadgeText}>{cartCount}</Text></View> : null}</Pressable></View>
-    {categories.length > 1 ? <ScrollView horizontal style={s.categoryScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={s.categoryRow}>{categories.map(cat => <Pressable key={cat} accessibilityRole="button" onPress={() => setCategory(cat)} style={[s.effortPill, category === cat && s.effortPillActive]}><Text style={s.effortText}>{cat}</Text></Pressable>)}</ScrollView> : null}
-    <FlatList style={{ flex: 1 }} contentInsetAdjustmentBehavior="automatic" data={filtered} keyExtractor={x => x._id} contentContainerStyle={s.list} ListHeaderComponent={restock.length ? <View style={s.restockHeader}>{restock.map(item => <RestockCard key={item.id} item={item} onResolved={id => setRestock(list => list.filter(row => row.id !== id))} onOpenCart={() => { loadCartCount(); navigation.navigate("Cart"); }} />)}</View> : null} ListEmptyComponent={<Card><ShoppingBag color={colors.rose} /><Text style={s.cardTitle}>Catalog unavailable</Text><Muted>Check your connection and pull down to try again.</Muted></Card>} renderItem={({ item }) => <Pressable onPress={() => navigation.push("ProductDetail", { item })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={s.productImage}>{item.images?.[0] ? <Image source={{ uri: item.images[0] }} style={s.productImageImg} /> : <ShoppingBag color={colors.rose} size={26} />}{item.isBestSeller ? <View style={s.bestsellerTag}><Badge label="BESTSELLER" tone="rose" /></View> : null}</View><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.description}</Muted><Text style={s.price}>{formatInr(item.priceInInr)}</Text>{String(item._id).startsWith("fallback-") ? <Muted>Connect to load current product availability.</Muted> : <Pressable onPress={() => add(item)}><Text style={s.add}>Add to cart</Text></Pressable>}</Card></Pressable>} /></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}>
+    <View style={s.header}><Title>Wellness Store</Title><Muted>Products selected for your health journey</Muted></View>
+    <ComingSoon title="Our store is almost ready" body="We’re curating supplements and wellness products matched to your programs. Prices and ordering open soon.">
+      {upcomingStoreCategories.map(item => <Card key={item.title}><View style={s.iconTitle}><ShoppingBag color={colors.primary} size={18} /><Text selectable style={s.cardTitle}>{item.title}</Text></View><Muted>{item.detail}</Muted></Card>)}
+      <Button title="Explore programs" onPress={() => navigation.navigate("Programs")} />
+    </ComingSoon>
+  </SafeAreaView></Screen>;
 }
 
 export function TrackScreen({ navigation }: any) {
@@ -217,10 +208,10 @@ export function TrackScreen({ navigation }: any) {
     {adherence ? <View style={s.adherenceSummary}><Activity color={colors.green} size={18} /><Text selectable style={s.adherenceText}>{adherence.completed || 0} of {adherence.scheduled || 0} complete</Text><Text selectable style={s.date}>{adherence.adherencePct}% consistency</Text></View> : null}
     <FlatList contentInsetAdjustmentBehavior="automatic" data={reminders} keyExtractor={item => item._id} contentContainerStyle={s.list}
       ListEmptyComponent={loadError
-        ? <Card><Text selectable style={s.cardTitle}>Could not load reminders</Text><Muted>{loadError}</Muted><Pressable accessibilityRole="button" onPress={() => void load()}><Text style={s.add}>Retry</Text></Pressable></Card>
+        ? <EmptyState icon={AlertCircle} title="Could not load your tasks" body={loadError} actionLabel="Try again" onAction={() => void load()} />
         : loading
           ? <Card><Muted>Loading reminders…</Muted></Card>
-          : <Card><Text selectable style={s.cardTitle}>No reminders yet</Text><Muted>Add one small, realistic action to begin your routine.</Muted></Card>}
+          : <EmptyState icon={ClipboardList} title="Get started with your daily routine" body="Add one small, realistic action, like a morning walk or your supplement, and build momentum from there." actionLabel="Add your first reminder" onAction={() => navigation.getParent()?.navigate("AddReminder")} />}
       renderItem={({ item }) => <Card>
         <Text selectable style={s.cardTitle}>{item.title || item.supplementName}</Text>
         <Muted>{String(item.category || "treatment").toUpperCase()} · {item.actionText || `${item.dosageAmount || ""} ${item.dosageUnit || ""}`.trim()}</Muted>

@@ -4,7 +4,7 @@ import { Text } from "../components/Typography";
 import { Bell, Camera, Check, ChevronLeft, Droplets, HeartPulse, Lock, Minus, Plus, Shield, Sparkles, Trash2 } from "lucide-react-native";
 import { api } from "../api";
 import { useAuth } from "../auth";
-import { Badge, Button, Card, Field, GlassCard, Header, Muted, Screen, Title } from "../components";
+import { Badge, Button, Card, EmptyState, Field, GlassCard, Header, Muted, Screen, Title } from "../components";
 import { RingGauge } from "../components/dataViz";
 import { colors, spacing } from "../theme";
 import { openPublicPolicy, PUBLIC_POLICIES } from "../legal";
@@ -364,8 +364,8 @@ export function NotificationsScreen({ navigation }: { navigation: any }) {
   const emptyState = loading
     ? <Card><ActivityIndicator color={colors.primary} /><Muted>Loading notifications…</Muted></Card>
     : loadError
-      ? <Card><Text style={s.cardTitle}>Could not load notifications</Text><Muted>{loadError}</Muted><Pressable accessibilityRole="button" onPress={() => void load()}><Text style={s.add}>Retry</Text></Pressable></Card>
-      : <Card><Bell color={colors.rose} /><Text style={s.cardTitle}>You are all caught up</Text></Card>;
+      ? <EmptyState icon={Bell} title="Could not load notifications" body={loadError} actionLabel="Try again" onAction={() => void load()} />
+      : <EmptyState icon={Bell} title="You’re all caught up" body="Reminders, appointment alerts and health insights will appear here." />;
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList
     data={items}
     keyExtractor={x => x._id}

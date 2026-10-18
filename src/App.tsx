@@ -8,7 +8,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider, useAuth } from "./auth";
 import { AppNavigator } from "./navigation/AppNavigator";
 import { startForegroundHealthSync } from "./healthSync";
-import { initializeObservability, wrapApp } from "./observability";
+import { ErrorBoundary, initializeObservability, wrapApp } from "./observability";
+import { AppErrorFallback, OfflineBanner } from "./components/StatusViews";
 import { colors, fonts } from "./theme";
 
 initializeObservability();
@@ -59,7 +60,7 @@ function App() {
     return <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.paper }}><ActivityIndicator color={colors.coral} /></View>;
   }
 
-  return <SafeAreaProvider><AuthProvider><StatusBar style="dark" /><NativeServices /></AuthProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><AuthProvider><StatusBar style="dark" /><ErrorBoundary fallback={({ resetError }) => <AppErrorFallback resetError={resetError} />}><NativeServices /></ErrorBoundary><OfflineBanner /></AuthProvider></SafeAreaProvider>;
 }
 
 export default wrapApp(App);

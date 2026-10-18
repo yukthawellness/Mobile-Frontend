@@ -13,6 +13,7 @@ import { localAssessment } from "../../healthLogic";
 import { colors } from "../../theme";
 import { uploadReportPhoto, UploadedImage } from "../../uploads";
 import { programCopy } from "./programContent";
+import { EarlyAccessCard } from "../../components/StatusViews";
 import { Back, Checklist, NavProps, ProgramIcon, styles as s } from "./screenShared";
 
 export function ProgramDashboardScreen({ navigation, route }: NavProps) {
@@ -47,8 +48,8 @@ export function ProgramsNativeScreen({ navigation }: NavProps) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { api.get<any[]>("/programs").then(setItems).catch(() => setItems(fallbackPrograms)); }, []);
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={items} keyExtractor={x => x._id || x.key} contentContainerStyle={s.list}
-    ListHeaderComponent={<Header title="Programs" subtitle="Every web program is available as a native journey" />}
-    ListEmptyComponent={<EmptyState icon={Activity} title="No programs loaded" body="Check backend connectivity or seed programs." />}
+    ListHeaderComponent={<><Header title="Programs" subtitle="Personalised journeys for your health goals" /><EarlyAccessCard /></>}
+    ListEmptyComponent={<EmptyState icon={Activity} title="Programs are loading" body="We couldn’t load programs just now. Check your connection and try again." actionLabel="Try again" onAction={() => { api.getFresh<any[]>("/programs").then(setItems).catch(() => setItems(fallbackPrograms)); }} />}
     renderItem={({ item }) => { const copy = programCopy[item.key] || programCopy.wellness; return <Pressable onPress={() => navigation.push("ProgramLanding", { programKey: item.key })} style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}><Card><View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}><ProgramIcon icon={copy.icon} tone={copy.tone} /><View style={{ flex: 1 }}><Badge label={(item.badgeType || "program").replaceAll("_", " ")} /><Text style={s.cardTitle}>{item.name}</Text><Muted>{item.tagline || item.description}</Muted></View></View></Card></Pressable>; }}
   /></SafeAreaView></Screen>;
 }
@@ -67,6 +68,7 @@ export function ProgramLandingScreen({ navigation, route }: NavProps) {
     <Card><Text selectable style={s.cardTitle}>What you'll unlock</Text>{["Personalised health score with green / amber / red bands", "Blood-report biomarker intelligence", "Nutrition prescription and food guidance", "30 / 90 / 180-day progress roadmap", "AI coach for daily questions"].map(item => <Checklist key={item} label={item} />)}</Card>
     <Card><Text selectable style={s.cardTitle}>What to expect</Text>{copy.outcomes.map(item => <Checklist key={item} label={item} />)}</Card>
     <Card><Text selectable style={s.cardTitle}>Why choose Yuktha</Text>{["Condition-specific, not generic wellness", "Deterministic scoring you can interpret with a clinician", "Your data stays yours — export or delete any time", "Optional products and 1:1 experts, never required"].map(item => <Checklist key={item} label={item} />)}</Card>
+    <EarlyAccessCard />
     <RowButton icon={ClipboardCheck} title="Take assessment" subtitle="Condition-specific intake and personalized report" onPress={() => navigation.push("AssessmentQuiz", { programKey: key })} />
     <RowButton icon={CreditCard} title="Optional product bundles" subtitle="Shipped products and private 1:1 services" onPress={() => navigation.push("Plans", { programKey: key })} />
     <RowButton icon={LayoutDashboard} title="Open dashboard" subtitle="Your personalised condition dashboard" onPress={() => navigation.push("ConditionDashboard", { programKey: key })} />
@@ -287,8 +289,8 @@ function PlanComparison({ plans }: { plans: any[] }) {
   const cols = [...plans].filter(p => p.durationMonths).sort((a, b) => a.durationMonths - b.durationMonths);
   if (cols.length < 2) return null;
   const rows: [string, (p: any) => string][] = [
-    ["Price", p => `Rs ${p.priceInInr}`],
-    ["You save", p => p.originalPriceInInr && p.originalPriceInInr > p.priceInInr ? `${Math.round((1 - p.priceInInr / p.originalPriceInInr) * 100)}%` : "--"],
+    // Pricing stays hidden during the early-access test; it is revealed when bundles open.
+    ["Price", () => "Soon"],
     ["Product shipments", p => String(p.shipmentCount || p.durationMonths)],
     ["Nutritionist 1:1", p => String(creditValue(p, "nutritionist"))],
     ["Doctor 1:1", p => String(creditValue(p, "doctor"))]
@@ -319,8 +321,8 @@ export function PlansScreen({ navigation, route }: NavProps) {
   const key = String(route?.params?.programKey || "pcos");
   useEffect(() => { api.get<any[]>(`/programs/${key}/plans`).then(setPlans).catch(() => setPlans([])); }, [key]);
   return <Screen><SafeAreaView style={{ flex: 1 }}><FlatList data={plans} keyExtractor={x => x._id || x.label} contentContainerStyle={s.list}
-    ListHeaderComponent={<><Back navigation={navigation} title="Physical Product Bundles" /><Card><ShieldCheck color={colors.green} size={20} /><Text style={s.cardTitle}>What this payment covers</Text><Muted>Razorpay is used only for physical products delivered to your address and the listed private 1:1 services. Core app and AI features are included with your account and do not require this purchase.</Muted></Card><PlanComparison plans={plans} /></>}
-    ListEmptyComponent={<EmptyState icon={CreditCard} title="Bundles unavailable" body="Check backend connectivity or seed physical product bundles." />}
-    renderItem={({ item }) => <Card><Badge label={item.isMostPopular ? "MOST POPULAR BUNDLE" : item.isBestValue ? "BEST VALUE BUNDLE" : "PHYSICAL BUNDLE"} tone={item.isMostPopular ? "rose" : "green"} /><Text style={s.big}>Rs {item.priceInInr}</Text><Text style={s.cardTitle}>{item.label}</Text><Muted>{item.shipmentCount || item.durationMonths} scheduled product shipment(s) to your delivery address.</Muted>{item.includedProducts?.map((product: any) => <Checklist key={product.sku} label={`${product.name || product.sku} - qty ${product.qtyPerShipment || 1} per shipment`} />)}{item.features?.filter((f: any) => f.benefitType === "one_to_one_service").map((f: any) => <Checklist key={f.key || f.label} label={`${f.label}: ${f.tierValue}`} />)}<Muted>Digital access included in this payment: No. App features remain available independently.</Muted><Button title="Buy Physical Bundle" onPress={() => navigation.push("Utility", { type: "checkout", plan: item, programKey: key })} /></Card>}
+    ListHeaderComponent={<><Back navigation={navigation} title="Physical Product Bundles" /><EarlyAccessCard /><Card><ShieldCheck color={colors.green} size={20} /><Text style={s.cardTitle}>What bundle payments will cover</Text><Muted>Razorpay is used only for physical products delivered to your address and the listed private 1:1 services. Core app and AI features are included with your account and do not require this purchase.</Muted></Card><PlanComparison plans={plans} /></>}
+    ListEmptyComponent={<EmptyState icon={CreditCard} title="Bundles are on their way" body="Product bundles for this program will appear here soon. Meanwhile, your free early access includes every program feature." actionLabel="Open program dashboard" onAction={() => navigation.push("ConditionDashboard", { programKey: key })} />}
+    renderItem={({ item }) => <Card><Badge label={item.isMostPopular ? "MOST POPULAR BUNDLE" : item.isBestValue ? "BEST VALUE BUNDLE" : "PHYSICAL BUNDLE"} tone={item.isMostPopular ? "rose" : "green"} /><Text style={s.big}>Price revealed soon</Text><Text style={s.cardTitle}>{item.label}</Text><Muted>{item.shipmentCount || item.durationMonths} scheduled product shipment(s) to your delivery address.</Muted>{item.includedProducts?.map((product: any) => <Checklist key={product.sku} label={`${product.name || product.sku} - qty ${product.qtyPerShipment || 1} per shipment`} />)}{item.features?.filter((f: any) => f.benefitType === "one_to_one_service").map((f: any) => <Checklist key={f.key || f.label} label={`${f.label}: ${f.tierValue}`} />)}<Muted>Digital access included in this payment: No. App features remain available independently.</Muted><Badge label="ORDERING OPENS SOON" tone="plain" /></Card>}
   /></SafeAreaView></Screen>;
 }

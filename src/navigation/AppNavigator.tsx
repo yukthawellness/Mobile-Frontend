@@ -1,4 +1,3 @@
-import { Button, Muted } from "../components";
 import React from "react";
 import { ActivityIndicator, View } from "react-native";
 import { DefaultTheme, NavigationContainer } from "@react-navigation/native";
@@ -8,6 +7,7 @@ import { ClipboardList, HeartPulse, Home, ListChecks, ShoppingBag, User } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth";
 import { FloatingCoach } from "../components/FloatingCoach";
+import { ConnectionErrorScreen } from "../components/StatusViews";
 import { colors, fonts, typography } from "../theme";
 
 const Stack = createNativeStackNavigator();
@@ -132,7 +132,7 @@ function AppStack() {
 function RootStack() {
   const { user, loading, startupError, retrySession, logout } = useAuth();
   if (loading) return <View style={{ flex: 1, backgroundColor: colors.bgDeep, alignItems: "center", justifyContent: "center" }}><ActivityIndicator color={colors.rose} /></View>;
-  if (startupError) return <View style={{ flex: 1, padding: 24, justifyContent: "center", gap: 16 }}><Muted>{startupError}</Muted><Button title="Try Again" onPress={() => { void retrySession(); }} /><Button title="Sign Out" onPress={() => { void logout(); }} /></View>;
+  if (startupError) return <ConnectionErrorScreen message={startupError} onRetry={() => { void retrySession(); }} onSignOut={() => { void logout(); }} />;
   return <Stack.Navigator screenOptions={{ headerShown: false, animation: "fade" }}>
     {user ? (user.profile?.onboarding?.completed ? <Stack.Screen name="App" component={AppStack} /> : <Stack.Screen name="Onboarding" getComponent={featureScreens.onboarding} />) : <><Stack.Screen name="Login" getComponent={authScreens.login} /><Stack.Screen name="Otp" getComponent={authScreens.otp} /><Stack.Screen name="Register" getComponent={authScreens.register} /><Stack.Screen name="ForgotPassword" getComponent={authScreens.forgot} /></>}
   </Stack.Navigator>;

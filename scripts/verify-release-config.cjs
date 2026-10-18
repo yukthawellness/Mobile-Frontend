@@ -36,8 +36,9 @@ function sha256(relativePath) {
 function load(profile, overrides = {}) {
   process.env.EAS_BUILD_PROFILE = profile;
   process.env.EAS_BUILD_PLATFORM = "";
-  process.env.EXPO_PUBLIC_API_URL = profile === "production" ? "https://api.yuktha.example/api/v1" : "http://10.0.2.2:4000/api/v1";
-  process.env.GOOGLE_SERVICES_JSON = profile === "production" ? "/eas/secret/google-services.json" : "";
+  const release = profile === "production" || profile === "early-access";
+  process.env.EXPO_PUBLIC_API_URL = release ? "https://api.yuktha.example/api/v1" : "http://10.0.2.2:4000/api/v1";
+  process.env.GOOGLE_SERVICES_JSON = release ? "/eas/secret/google-services.json" : "";
   Object.assign(process.env, overrides);
   delete require.cache[configPath];
   return require(configPath)({ config: staticConfig });
@@ -53,6 +54,7 @@ function plugin(config, name) {
 
 const preview = load("preview");
 const production = load("production");
+const earlyAccess = load("early-access");
 
 assert.equal(buildProperties(preview).android.minSdkVersion, 26);
 assert.equal(buildProperties(preview).android.usesCleartextTraffic, true);
@@ -61,6 +63,9 @@ assert.equal(buildProperties(production).android.minSdkVersion, 26);
 assert.equal(buildProperties(production).android.usesCleartextTraffic, false);
 assert.equal(buildProperties(production).ios.deploymentTarget, "16.4");
 assert.equal(production.extra.buildProfile, "production");
+// The tester APK must be as locked down as the store build: HTTPS only, real API required.
+assert.equal(buildProperties(earlyAccess).android.usesCleartextTraffic, false);
+assert.throws(() => load("early-access", { EXPO_PUBLIC_API_URL: "http://10.0.2.2:4000/api/v1" }), /Production builds require EXPO_PUBLIC_API_URL/);
 assert.equal(production.android.package, "com.yuktha.health");
 assert.equal(production.android.googleServicesFile, "/eas/secret/google-services.json");
 assert.equal(production.ios.bundleIdentifier, "com.yuktha.health");

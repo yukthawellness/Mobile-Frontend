@@ -14,7 +14,13 @@ export async function fetchJson(url: string, init: RequestInit, timeoutMs: numbe
   });
   try {
     return await Promise.race([expired, (async () => {
-      const response = await fetcher(url, { ...init, signal: controller.signal });
+      let response: Response;
+      try { response = await fetcher(url, { ...init, signal: controller.signal }); }
+      catch (error) {
+        // fetch rejects with a bare TypeError ("Network request failed") when the device is offline.
+        if (error instanceof ApiError || controller.signal.aborted) throw error;
+        throw new ApiError("You appear to be offline. Check your internet connection and try again.", 0, "NETWORK_ERROR");
+      }
       const text = await response.text();
       let body: any = null;
       try { body = JSON.parse(text); } catch { /* Error responses may be HTML. */ }

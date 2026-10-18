@@ -14,6 +14,8 @@ export function initializeObservability() {
   });
 }
 
+export const ErrorBoundary = Sentry.ErrorBoundary;
+
 export function wrapApp<T extends React.ComponentType<any>>(component: T): T {
   return Sentry.wrap(component) as T;
 }

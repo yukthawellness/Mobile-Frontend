@@ -188,6 +188,9 @@ export function HealthOverviewDashboard({ navigation, programKey, programName, h
     { label: "Routine completion", value: adherencePct == null ? "--" : `${Math.round(adherencePct)}%`, detail: adherenceDays == null ? "Scheduled reminders" : `Scheduled reminders, ${adherenceDays} days`, icon: CheckCircle2, tone: colors.primary }
   ];
 
+  // A brand-new member has nothing to chart yet. Show the first steps instead of a grid of dashes.
+  const hasAnyData = healthScore != null || adherencePct != null || metricRows.some(row => row.value !== "No reading" && row.value !== "--");
+
   return <GlassCard contentStyle={{ gap: 14 }}>
     <View style={overviewStyles.top}>
       <View style={{ flex: 1 }}>
@@ -204,13 +207,18 @@ export function HealthOverviewDashboard({ navigation, programKey, programName, h
       <ProgressAvatar mood={avatarMood} size={72} imageUrl={avatarImageUrl} />
     </View>
 
-    <View style={overviewStyles.grid}>
+    {!hasAnyData ? <View style={overviewStyles.getStarted}>
+      <Text selectable style={overviewStyles.getStartedTitle}>Get started for a healthier future</Text>
+      <Muted>Your dashboard comes alive as you go. Take your assessment and connect a health source to see your score, sleep, glucose and routine trends here.</Muted>
+      <Pressable accessibilityRole="button" onPress={() => navigation.push("AssessmentQuiz", { programKey })} style={[styles.cta, { backgroundColor: colors.coral }]}><Text style={styles.ctaText}>Take your health assessment</Text></Pressable>
+      <Pressable accessibilityRole="button" onPress={() => navigation.push("Utility", { type: "devices" })} style={overviewStyles.secondaryCta}><Text style={overviewStyles.secondaryCtaText}>Connect a health device</Text></Pressable>
+    </View> : <View style={overviewStyles.grid}>
       {metricRows.map(({ label, value, detail, icon: Icon, tone }) => <View key={label} style={overviewStyles.metric}>
         <View style={overviewStyles.metricHead}><Icon color={tone} size={16} /><Text selectable style={overviewStyles.metricLabel}>{label}</Text></View>
         <Text selectable style={[overviewStyles.metricValue, value === "No reading" && overviewStyles.missingValue]}>{value}</Text>
         <Muted>{detail}</Muted>
       </View>)}
-    </View>
+    </View>}
 
     {guidanceSummary ? <View style={overviewStyles.insight}>
       <Sparkles color={colors.gold} size={17} />
@@ -225,6 +233,10 @@ export function HealthOverviewDashboard({ navigation, programKey, programName, h
 
 const overviewStyles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", gap: 12 },
+  getStarted: { gap: 10, padding: 14, backgroundColor: colors.wash, borderRadius: 8 },
+  getStartedTitle: { color: colors.text, fontSize: 17, fontWeight: "800" },
+  secondaryCta: { minHeight: 44, borderRadius: 999, borderWidth: 1.5, borderColor: colors.coral, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 },
+  secondaryCtaText: { color: colors.coral, fontWeight: "800" },
   avatarStage: { minHeight: 104, alignItems: "center", justifyContent: "center", backgroundColor: colors.wash, borderRadius: 8, overflow: "hidden" },
   eyebrow: { color: colors.muted, fontSize: 10, fontWeight: "900", letterSpacing: 0.8 },
   title: { color: colors.text, fontSize: 20, fontWeight: "800", marginVertical: 3 },
@@ -341,7 +353,7 @@ function RemindersSection({ title, reminders, navigation }: { title: string; rem
   const items = (reminders || []).filter(item => item.isActive).slice(0, 5);
   return <Card>
     <Text style={styles.sectionTitle}>{title}</Text>
-    {items.length ? items.map(item => <View key={item._id} style={styles.listRow}><Text style={styles.listRowTitle}>{item.title || item.supplementName}</Text><Muted>{item.actionText || `${item.dosageAmount || ""} ${item.dosageUnit || ""}`.trim() || "Daily reminder"}</Muted></View>) : <Muted>No active reminders yet. Add one from Daily Rhythm.</Muted>}
+    {items.length ? items.map(item => <View key={item._id} style={styles.listRow}><Text style={styles.listRowTitle}>{item.title || item.supplementName}</Text><Muted>{item.actionText || `${item.dosageAmount || ""} ${item.dosageUnit || ""}`.trim() || "Daily reminder"}</Muted></View>) : <Muted>Get started by adding your first reminder in Today’s tasks. Small daily actions build lasting change.</Muted>}
     <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Tabs", { screen: "Track" })}><Text style={styles.link}>Open Daily Rhythm</Text></Pressable>
   </Card>;
 }
@@ -350,7 +362,7 @@ function MealsSection({ meals }: { meals: any[] }) {
   const items = (meals || []).slice(0, 3);
   return <Card>
     <Text style={styles.sectionTitle}>Recent meals</Text>
-    {items.length ? items.map(item => <View key={item._id} style={styles.listRow}><Text style={styles.listRowTitle}>{item.mealName || "Meal scan"}</Text><Muted>{item.aiAnalysis?.calories != null ? `${item.aiAnalysis.calories} kcal` : "Calories not analysed"}{item.aiAnalysis?.glucoseImpact ? ` - ${item.aiAnalysis.glucoseImpact} glucose impact` : ""}</Muted></View>) : <Muted>No meals logged yet. Analyze a meal from Food AI.</Muted>}
+    {items.length ? items.map(item => <View key={item._id} style={styles.listRow}><Text style={styles.listRowTitle}>{item.mealName || "Meal scan"}</Text><Muted>{item.aiAnalysis?.calories != null ? `${item.aiAnalysis.calories} kcal` : "Calories not analysed"}{item.aiAnalysis?.glucoseImpact ? ` - ${item.aiAnalysis.glucoseImpact} glucose impact` : ""}</Muted></View>) : <Muted>No meals logged yet. Scan your next meal to see its calories and glucose impact here.</Muted>}
   </Card>;
 }
 

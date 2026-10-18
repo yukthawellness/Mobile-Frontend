@@ -4,13 +4,13 @@ import { Text } from "../../components/Typography";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
-import { Activity, AlertCircle, Bell, Bluetooth, CalendarDays, Check, CreditCard, FileText, HelpCircle, History, Package, Play, Radio, Send, Settings, Share2, ShieldCheck, ShoppingBag, TrendingUp, UserCog, UserRound, Utensils, Watch } from "lucide-react-native";
+import { Activity, AlertCircle, Bell, Bluetooth, CalendarDays, Camera, Check, CreditCard, FileText, HelpCircle, History, Package, Play, Radio, Send, Settings, Share2, ShieldCheck, ShoppingBag, TrendingUp, UserCog, UserRound, Utensils, Watch } from "lucide-react-native";
 import { WebViewMessageEvent } from "react-native-webview";
 import { paymentOutcome } from "../../paymentState";
 import { disablePeriodicHealthSync } from "../../healthSync";
 import { api, sendChatbotMessage } from "../../api";
 import { useAuth } from "../../auth";
-import { Badge, Button, Card, Field, GlassCard, Header, Muted, RowButton, Screen } from "../../components";
+import { Badge, Button, Card, EmptyState, Field, GlassCard, Header, Muted, RowButton, Screen } from "../../components";
 import { Chip } from "../../components/dataViz";
 import { fallbackProducts, fallbackTests } from "../../catalogueFallbacks";
 import { connectNativeHealthSource, joinAgoraRoom, registerPushNotifications } from "../../integrations";
@@ -177,7 +177,7 @@ export function UtilityScreen({ navigation, route }: NavProps) {
 function ReportsScreen({ navigation }: NavProps) {
   const [reports, setReports] = useState<any[]>([]);
   useEffect(() => { api.get<any[]>("/diagnostics/reports").then(setReports).catch(() => setReports([])); }, []);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="My Reports" /><Muted>Lab reports and processing status from your booked tests.</Muted>{reports.map(report => <Pressable key={report._id} onPress={() => navigation.push("Utility", { type: "report-detail", report })}><Card><View style={s.visualRow}><View style={s.visualIcon}><FileText color={colors.primary} size={20} /></View><Badge label={report.status.toUpperCase()} tone={report.status === "ready" ? "green" : "amber"} /></View><Text style={s.cardTitle}>{report.testId?.name || "Health report"}</Text><Muted>{report.summary || "Your sample is being processed."}</Muted>{report.score != null ? <Text style={s.price}>Score {report.score}/100</Text> : null}</Card></Pressable>)}{!reports.length ? <Card><Text style={s.cardTitle}>No reports yet</Text><Muted>Book a health test to begin your report history.</Muted><Button title="Browse Health Tests" onPress={() => navigation.navigate("Tests")} /></Card> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="My Reports" /><Muted>Lab reports and processing status from your booked tests.</Muted>{reports.map(report => <Pressable key={report._id} onPress={() => navigation.push("Utility", { type: "report-detail", report })}><Card><View style={s.visualRow}><View style={s.visualIcon}><FileText color={colors.primary} size={20} /></View><Badge label={report.status.toUpperCase()} tone={report.status === "ready" ? "green" : "amber"} /></View><Text style={s.cardTitle}>{report.testId?.name || "Health report"}</Text><Muted>{report.summary || "Your sample is being processed."}</Muted>{report.score != null ? <Text style={s.price}>Score {report.score}/100</Text> : null}</Card></Pressable>)}{!reports.length ? <EmptyState icon={FileText} title="Your reports will live here" body="Upload a blood report or book a health test to start building your health history." actionLabel="Browse health tests" onAction={() => navigation.navigate("Tests")} /> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 function ReportDetailScreen({ navigation, route }: NavProps) {
@@ -407,7 +407,7 @@ function MealHistoryScreen({ navigation }: NavProps) {
     refreshing={loading && meals.length === 0} onRefresh={() => { void load(); }}
     initialNumToRender={10} windowSize={7}
     ListHeaderComponent={<Back navigation={navigation} title="Snap Calories History" />}
-    ListEmptyComponent={!loading && !error ? <Card><Text style={s.cardTitle}>No saved meals</Text><Muted>Analyze a meal and save it to build your calorie history.</Muted></Card> : null}
+    ListEmptyComponent={!loading && !error ? <EmptyState icon={Camera} title="Start your meal journal" body="Snap a photo of your next meal and Yuktha will estimate calories and glucose impact." actionLabel="Scan a meal" onAction={() => navigation.push("Utility", { type: "camera" })} /> : null}
     ListFooterComponent={<View style={{ gap: 12 }}>{error ? <Muted>{error}</Muted> : null}{loading ? <Muted>Loading meals...</Muted> : error ? <Button title="Try again" onPress={() => { void load(meals.length ? cursor : null); }} /> : cursor ? <Button title="Load more meals" onPress={() => { void load(cursor); }} /> : null}</View>}
     renderItem={({ item: meal }) => <Card><Text style={s.cardTitle}>{meal.mealName || "Meal scan"}</Text><Text style={s.price}>{meal.aiAnalysis?.calories ?? "--"} kcal</Text><Muted>Protein {meal.aiAnalysis?.proteinG || 0}g - Carbs {meal.aiAnalysis?.carbsG || 0}g - Fat {meal.aiAnalysis?.fatG || 0}g - Fiber {meal.aiAnalysis?.fiberG || 0}g</Muted><Muted>Ingredients: {meal.mealName || "Not confirmed"}</Muted><Muted>{meal.capturedAt ? new Date(meal.capturedAt).toLocaleString() : "Saved meal"}</Muted></Card>}
   /></SafeAreaView></Screen>;
@@ -833,7 +833,7 @@ function SubscriptionsScreen({ navigation }: NavProps) {
 function OrdersScreen({ navigation }: NavProps) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => { api.get<any[]>("/payments/orders").then(setItems).catch(() => setItems([])); }, []);
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Orders & Payments" />{items.map(item => <Card key={item._id}><View style={s.visualRow}><View style={s.visualIcon}><Package color={colors.primary} size={20} /></View><Badge label={(item.status || "created").toUpperCase()} tone={item.status === "paid" ? "green" : "amber"} /></View><Text style={s.cardTitle}>{["physical_bundle", "plan"].includes(item.source) ? "Physical product bundle" : item.source === "consultation" ? "Private 1:1 consultation" : "Store order"}</Text><Text style={s.price}>Rs {item.amountInInr}</Text><Muted>{new Date(item.createdAt).toLocaleString()}</Muted></Card>)}{!items.length ? <Card><Text style={s.cardTitle}>No orders yet</Text><Muted>Your physical product and qualifying real-world service payments will appear here.</Muted></Card> : null}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Orders & Payments" />{items.map(item => <Card key={item._id}><View style={s.visualRow}><View style={s.visualIcon}><Package color={colors.primary} size={20} /></View><Badge label={(item.status || "created").toUpperCase()} tone={item.status === "paid" ? "green" : "amber"} /></View><Text style={s.cardTitle}>{["physical_bundle", "plan"].includes(item.source) ? "Physical product bundle" : item.source === "consultation" ? "Private 1:1 consultation" : "Store order"}</Text><Text style={s.price}>Rs {item.amountInInr}</Text><Muted>{new Date(item.createdAt).toLocaleString()}</Muted></Card>)}{!items.length ? <EmptyState icon={ShoppingBag} title="No orders yet" body="Our store opens soon. Your product orders and consultation payments will appear here." /> : null}</ScrollView></SafeAreaView></Screen>;
 }
 
 function PreferencesScreen({ navigation }: NavProps) {

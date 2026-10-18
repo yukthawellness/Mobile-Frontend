@@ -1,9 +1,12 @@
 module.exports = ({ config }) => {
   const profile = process.env.EAS_BUILD_PROFILE || "development";
-  const allowCleartext = profile !== "production";
+  // early-access is the production build packaged as an APK for direct testers, so it gets the
+  // same HTTPS-only, real-API guarantees as the store build.
+  const releaseBuild = profile === "production" || profile === "early-access";
+  const allowCleartext = !releaseBuild;
   const apiUrl = process.env.EXPO_PUBLIC_API_URL || "";
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON || "";
-  if (profile === "production") {
+  if (releaseBuild) {
     if (!/^https:\/\/[^/]+\/api\/v1\/?$/.test(apiUrl)) {
       throw new Error("Production builds require EXPO_PUBLIC_API_URL=https://<api-host>/api/v1");
     }

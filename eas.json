@@ -30,6 +30,13 @@
       "ios": {
         "resourceClass": "m-medium"
       }
+    },
+    "early-access": {
+      "extends": "production",
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      }
     }
   },
   "submit": {

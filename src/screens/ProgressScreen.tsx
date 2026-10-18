@@ -3,7 +3,7 @@ import { ActivityIndicator, RefreshControl, SafeAreaView, ScrollView, StyleSheet
 import { Text } from "../components/Typography";
 import { Brain, Droplets, Flame, Footprints, Pill, RefreshCw } from "lucide-react-native";
 import { api } from "../api";
-import { Badge, Card, GlassCard, Muted, Screen } from "../components";
+import { Badge, Card, EmptyState, GlassCard, Muted, Screen } from "../components";
 import { BarRow } from "../components/dataViz";
 import { ProgressAvatar, ProgressMood } from "../components/ProgressAvatar";
 import { CaricatureCard, CaricatureState } from "../components/CaricatureCard";
@@ -100,7 +100,7 @@ export function ProgressScreen({ navigation }: NavProps) {
     >
       <Back navigation={navigation} title="Your progress" />
 
-      {error ? <Card><Text selectable style={s.cardTitle}>Progress unavailable</Text><Muted>{error}</Muted></Card> : null}
+      {error ? <EmptyState title="Progress unavailable right now" body={error} /> : null}
 
       {data ? <>
         <GlassCard contentStyle={{ gap: 12 }}>
