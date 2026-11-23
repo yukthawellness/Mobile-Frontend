@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, FlatList, Image, Linking, Platform, Pressable, SafeAreaView, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
+import { Alert, FlatList, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
 import { Text } from "../../components/Typography";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as FileSystem from "expo-file-system/legacy";
@@ -145,7 +145,7 @@ export function AIAssistantScreen({ navigation, route }: NavProps) {
       }))
     ]);
   };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><View style={s.content}><Back navigation={navigation} title="AI Assistant" /><FlatList data={messages} keyExtractor={(_, i) => String(i)} style={{ flex: 1 }} renderItem={({ item, index }) => <View><View style={[s.bubble, item.role === "user" && s.userBubble]}><Text style={s.white}>{item.text}</Text></View>{item.role === "ai" && item.model !== "welcome" ? <Pressable disabled={item.reported} onPress={() => report(index)}><Muted>{item.reported ? "Reported for review" : "Report this AI response"}</Muted></Pressable> : null}</View>} /><View style={s.inputRow}><Field value={input} onChangeText={setInput} placeholder="Ask Yuktha..." style={{ flex: 1 }} /><Pressable disabled={sending} onPress={() => send()} style={[s.iconBtn, sending && { opacity: 0.6 }]}><Send color="white" size={18} /></Pressable></View></View></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}><View style={{ flex: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.lg }}><Back navigation={navigation} title="AI Assistant" /><FlatList data={messages} keyExtractor={(_, i) => String(i)} style={{ flex: 1 }} contentContainerStyle={{ paddingVertical: 12 }} keyboardShouldPersistTaps="handled" renderItem={({ item, index }) => <View><View style={[s.bubble, item.role === "user" && s.userBubble]}><Text style={s.white}>{item.text}</Text></View>{item.role === "ai" && item.model !== "welcome" ? <Pressable disabled={item.reported} onPress={() => report(index)}><Muted>{item.reported ? "Reported for review" : "Report this AI response"}</Muted></Pressable> : null}</View>} /><View style={[s.inputRow, { paddingTop: 12, paddingBottom: 16 }]}><Field value={input} onChangeText={setInput} placeholder="Ask Yuktha..." onSubmitEditing={() => send()} returnKeyType="send" style={{ flex: 1 }} /><Pressable accessibilityRole="button" accessibilityLabel="Send message" disabled={sending} onPress={() => send()} style={[s.iconBtn, sending && { opacity: 0.6 }]}><Send color="white" size={18} /></Pressable></View></View></KeyboardAvoidingView></SafeAreaView></Screen>;
 }
 
 export function UtilityScreen({ navigation, route }: NavProps) {
