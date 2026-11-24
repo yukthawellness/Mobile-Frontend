@@ -11,7 +11,7 @@ const finite = (value: unknown) => Number.isFinite(Number(value)) ? Number(value
 
 export const HEALTH_SYNC_TASK = "yuktha-periodic-health-sync";
 let syncRevision = 0;
-const SYNC_INTERVAL_MS = 15 * 60 * 1000;
+const SYNC_INTERVAL_MS = 5 * 60 * 1000;
 
 async function readAppleHealth(startDate: string, endDate: string): Promise<Metrics> {
   const health = await import("@kingstinct/react-native-healthkit");
@@ -111,7 +111,7 @@ export async function enablePeriodicHealthSync({ background = true }: { backgrou
   await api.post("/devices/health/connect", {}, generation);
   if (!await setHealthSyncOwner(user.id, generation)) return false;
   if (!background) return false;
-  if (!await TaskManager.isTaskRegisteredAsync(HEALTH_SYNC_TASK)) await BackgroundTask.registerTaskAsync(HEALTH_SYNC_TASK, { minimumInterval: 15 });
+  if (!await TaskManager.isTaskRegisteredAsync(HEALTH_SYNC_TASK)) await BackgroundTask.registerTaskAsync(HEALTH_SYNC_TASK, { minimumInterval: 5 });
   return true;
 }
 
