@@ -43,9 +43,19 @@ export type ModelResult = {
   insights?: { title: string; detail?: string; severity?: string }[];
   recommendedActions?: string[];
   riskFlags?: { code: string; label: string; severity?: string }[];
+  twin?: TwinOutput | null;
   modelName?: string;
   generatedAt?: string;
 } | null;
+
+export type TwinOutput = {
+  dataWindowDays?: number;
+  projections?: { metric: string; currentValue?: string; projectedChange?: string; timeframe?: string; confidence?: "low" | "medium" | "high"; basis?: string }[];
+  levers?: { lever: string; impact?: "low" | "medium" | "high"; rationale?: string }[];
+};
+
+const CONFIDENCE_TONE: Record<string, string> = { high: colors.green, medium: colors.gold, low: colors.faint };
+const IMPACT_TONE: Record<string, string> = { high: colors.crimson, medium: colors.gold, low: colors.faint };
 
 export function HealthScoreSection({ tone, analysis, assessmentScores, model }: {
   tone: string;
@@ -175,13 +185,73 @@ export function MedicationSection({ tone, reminders, navigation }: { tone: strin
   </SectionCard>;
 }
 
-export function TwinAISection({ tone, programKey, model }: { tone: string; programKey: string; model?: ModelResult }) {
+export type TwinInputs = { wearable: boolean; labs: boolean; symptoms: boolean; meals: boolean; routine: boolean };
+
+export function TwinAISection({ tone, programKey, model, inputs, reports }: {
+  tone: string;
+  programKey: string;
+  model?: ModelResult;
+  inputs?: TwinInputs;
+  reports?: any[];
+}) {
   const content = contentFor(programKey);
-  return <SectionCard icon={Sparkles} tone={tone} title={content.twinName} hint={model?.generatedAt ? `Last model run ${new Date(model.generatedAt).toLocaleDateString()}` : undefined}>
+  const projections = (model?.twin?.projections || []).filter(item => item?.metric);
+  const levers = (model?.twin?.levers || []).filter(item => item?.lever);
+  const insights = (model?.insights || []).map(item => item.detail || item.title).filter(Boolean) as string[];
+  const outcomes = insights.length ? insights : content.predictedOutcomes;
+
+  // Which of this programme's focus markers actually have a result on file (fuzzy match on marker name).
+  const measuredNames = (reports || []).flatMap(report => (report.markers || []).map((marker: any) => String(marker?.name || "").toLowerCase()));
+  const watching = content.focusBiomarkers.filter(name => measuredNames.some(measured => measured.includes(name.toLowerCase())));
+
+  const inputRows: [string, boolean][] = inputs
+    ? [["Wearable", inputs.wearable], ["Labs", inputs.labs], ["Symptoms", inputs.symptoms], ["Meals", inputs.meals], ["Routine", inputs.routine]]
+    : [];
+  const connected = inputRows.filter(([, on]) => on).length;
+
+  const hint = model?.generatedAt
+    ? `Last model run ${new Date(model.generatedAt).toLocaleDateString()}`
+    : inputRows.length
+      ? `Not modelled yet. ${connected}/5 inputs connected; more data sharpens the twin.`
+      : undefined;
+
+  return <SectionCard icon={Sparkles} tone={tone} title={content.twinName} hint={hint}>
     <Text style={styles.body}>{content.twinPitch}</Text>
-    <Text style={styles.subhead}>Predicted with consistent effort</Text>
-    {(model?.insights?.length ? model.insights.map(i => i.detail || i.title) : content.predictedOutcomes).slice(0, 3).map((outcome, index) =>
-      <View key={index} style={styles.listRow}><View style={[styles.bullet, { backgroundColor: tone }]} /><Text style={styles.listText}>{outcome}</Text></View>)}
+    {inputRows.length ? <>
+      <Text style={styles.subhead}>Twin inputs · {connected}/5</Text>
+      <View style={styles.chipWrap}>{inputRows.map(([label, on]) => <Chip key={label} label={label} tone={on ? colors.green : colors.faint} filled={on} />)}</View>
+    </> : null}
+    {watching.length ? <>
+      <Text style={styles.subhead}>Markers it is tracking</Text>
+      <View style={styles.chipWrap}>{watching.map(name => <Chip key={name} label={name} tone={tone} filled />)}</View>
+    </> : null}
+    {projections.length ? <>
+      <Text style={styles.subhead}>Projected from your data</Text>
+      {projections.slice(0, 5).map((item, index) => <View key={`${item.metric}-${index}`} style={styles.projection}>
+        <View style={styles.projectionHead}>
+          <Text style={[styles.listText, { flex: 1 }]}>{item.metric}</Text>
+          {item.confidence ? <Text style={[styles.markerFlag, { color: CONFIDENCE_TONE[item.confidence] }]}>{item.confidence} confidence</Text> : null}
+        </View>
+        <Text style={styles.body}>{[item.currentValue, item.projectedChange].filter(Boolean).join(" → ") || "Trend under review"}{item.timeframe ? ` · ${item.timeframe}` : ""}</Text>
+        {item.basis ? <Muted>{item.basis}</Muted> : null}
+      </View>)}
+      {levers.length ? <>
+        <Text style={styles.subhead}>Biggest levers</Text>
+        {levers.slice(0, 4).map((item, index) => <View key={`${item.lever}-${index}`} style={styles.listRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.listText}>{item.lever.charAt(0).toUpperCase() + item.lever.slice(1)}</Text>
+            {item.rationale ? <Muted>{item.rationale}</Muted> : null}
+          </View>
+          <Text style={[styles.markerFlag, { color: IMPACT_TONE[item.impact || "medium"] }]}>{item.impact || "medium"} impact</Text>
+        </View>)}
+      </> : null}
+      <Muted>{`Model estimate${model?.modelName ? ` by ${model.modelName}` : ""}. Projections are not guarantees.`}</Muted>
+    </> : <>
+      <Text style={styles.subhead}>{insights.length ? "Model insights" : "Typical outcomes with consistent effort"}</Text>
+      {outcomes.slice(0, 3).map((outcome, index) =>
+        <View key={index} style={styles.listRow}><View style={[styles.bullet, { backgroundColor: tone }]} /><Text style={styles.listText}>{outcome}</Text></View>)}
+      {!insights.length ? <Muted>These are typical ranges for this programme, not personal predictions.</Muted> : null}
+    </>}
   </SectionCard>;
 }
 
@@ -247,6 +317,8 @@ const styles = StyleSheet.create({
   listRow: { gap: 2, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   listText: { color: colors.text, fontSize: 13, fontWeight: "600", flexShrink: 1 },
   bullet: { width: 6, height: 6, borderRadius: 3, marginRight: 8 },
+  projection: { gap: 3, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.divider },
+  projectionHead: { flexDirection: "row", alignItems: "center", gap: 8 },
   link: { fontWeight: "800", marginTop: 4, fontSize: 13 },
   markerRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: colors.divider },
   markerName: { color: colors.text, fontSize: 13, fontWeight: "700" },

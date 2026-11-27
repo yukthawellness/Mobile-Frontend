@@ -426,7 +426,13 @@ function ConditionDashboardBody({ navigation, programKey }: { navigation: any; p
     <MedicationSection tone={tone} reminders={data.reminders} navigation={navigation} />
     <RemindersSection title={RITUAL_TITLE[programKey] || "Daily rituals"} reminders={data.reminders} navigation={navigation} />
     {programKey === "wellness" ? <ExploreProgramsSection programs={data.programs} programKey={programKey} navigation={navigation} /> : null}
-    <TwinAISection tone={tone} programKey={programKey} model={data.model} />
+    <TwinAISection tone={tone} programKey={programKey} model={data.model} reports={data.reports} inputs={{
+      wearable: data.devices.length > 0 || Object.values(data.health?.metrics || {}).some(value => value != null),
+      labs: data.reports.some((report: any) => (report.markers || []).length > 0),
+      symptoms: data.symptoms.length > 0,
+      meals: data.meals.length > 0,
+      routine: adherencePct != null && adherencePct > 0
+    }} />
     <ProgramPlanLink navigation={navigation} programKey={programKey} />
   </ScrollView></SafeAreaView></Screen>;
 }
