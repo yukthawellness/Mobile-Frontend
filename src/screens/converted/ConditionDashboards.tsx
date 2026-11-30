@@ -3,7 +3,7 @@ import { Pressable, SafeAreaView, ScrollView, StyleSheet, View } from "react-nat
 import { Text } from "../../components/Typography";
 import { Activity, CheckCircle2, Flame, Flower2, HeartPulse, Moon, ShieldAlert, Sparkles, Waves, Zap } from "lucide-react-native";
 import { api } from "../../api";
-import { Card, GlassCard, Muted, Screen } from "../../components";
+import { GlassCard, Muted, Screen } from "../../components";
 import { BarRow, RingGauge, StatTile } from "../../components/dataViz";
 import { colors, radius } from "../../theme";
 import { ProgressAvatar, ProgressMood } from "../../components/ProgressAvatar";
@@ -11,7 +11,7 @@ import { Back, NavProps, ProgramIcon, styles as s } from "./screenShared";
 import {
   BiomarkerSection, BodyCompositionSection, GlucoseSection, HealthScoreSection, HighestImpactSection,
   InflammationSection, LifestyleSection, MedicationSection, MenstrualSection, ModelResult,
-  NutritionSection, RoadmapSection, TwinAISection
+  GlassSurface, NutritionSection, RoadmapSection, TwinAISection
 } from "./dashboardSections";
 
 export type DashboardHeroProps = {
@@ -351,40 +351,40 @@ function heroPropsFrom(data: DashboardData, navigation: any, programKey: string)
 
 function RemindersSection({ title, reminders, navigation }: { title: string; reminders: any[]; navigation: any }) {
   const items = (reminders || []).filter(item => item.isActive).slice(0, 5);
-  return <Card>
+  return <GlassSurface>
     <Text style={styles.sectionTitle}>{title}</Text>
     {items.length ? items.map(item => <View key={item._id} style={styles.listRow}><Text style={styles.listRowTitle}>{item.title || item.supplementName}</Text><Muted>{item.actionText || `${item.dosageAmount || ""} ${item.dosageUnit || ""}`.trim() || "Daily reminder"}</Muted></View>) : <Muted>Get started by adding your first reminder in Today’s tasks. Small daily actions build lasting change.</Muted>}
     <Pressable accessibilityRole="button" onPress={() => navigation.navigate("Tabs", { screen: "Track" })}><Text style={styles.link}>Open Daily Rhythm</Text></Pressable>
-  </Card>;
+  </GlassSurface>;
 }
 
 function MealsSection({ meals }: { meals: any[] }) {
   const items = (meals || []).slice(0, 3);
-  return <Card>
+  return <GlassSurface>
     <Text style={styles.sectionTitle}>Recent meals</Text>
     {items.length ? items.map(item => <View key={item._id} style={styles.listRow}><Text style={styles.listRowTitle}>{item.mealName || "Meal scan"}</Text><Muted>{item.aiAnalysis?.calories != null ? `${item.aiAnalysis.calories} kcal` : "Calories not analysed"}{item.aiAnalysis?.glucoseImpact ? ` - ${item.aiAnalysis.glucoseImpact} glucose impact` : ""}</Muted></View>) : <Muted>No meals logged yet. Scan your next meal to see its calories and glucose impact here.</Muted>}
-  </Card>;
+  </GlassSurface>;
 }
 
 function SymptomsSection({ symptoms }: { symptoms: any[] }) {
   const items = (symptoms || []).slice(0, 5);
-  return <Card>
+  return <GlassSurface>
     <Text style={styles.sectionTitle}>Recent symptom check-ins</Text>
     {items.length ? items.map(item => <View key={item._id || item.date} style={styles.listRow}><Text style={styles.listRowTitle}>{item.date}</Text><Muted>Severity {item.severity ?? "--"}/10{(item.categories || []).length ? ` - ${item.categories.join(", ")}` : ""}</Muted></View>) : <Muted>No symptom check-ins logged yet.</Muted>}
-  </Card>;
+  </GlassSurface>;
 }
 
 function ExploreProgramsSection({ programs, programKey, navigation }: { programs: any[]; programKey: string; navigation: any }) {
   const items = (programs || []).filter(item => item.status === "active" && item.key !== programKey).slice(0, 3);
   if (!items.length) return null;
-  return <Card>
+  return <GlassSurface>
     <Text style={styles.sectionTitle}>Explore other programmes</Text>
     {items.map(item => <Pressable key={item._id} accessibilityRole="button" onPress={() => navigation.push("ProgramLanding", { programKey: item.key })}><View style={styles.listRow}><Text style={styles.listRowTitle}>{item.name}</Text><Muted>{item.tagline}</Muted></View></Pressable>)}
-  </Card>;
+  </GlassSurface>;
 }
 
 function ProgramPlanLink({ navigation, programKey }: { navigation: any; programKey: string }) {
-  return <Pressable accessibilityRole="button" onPress={() => navigation.push("ProgramDashboard", { programKey })}><Card><Text style={styles.sectionTitle}>Program plan & trackers</Text><Muted>Open your structured today plan, trackers, labs and milestones.</Muted></Card></Pressable>;
+  return <Pressable accessibilityRole="button" onPress={() => navigation.push("ProgramDashboard", { programKey })}><GlassSurface><Text style={styles.sectionTitle}>Program plan & trackers</Text><Muted>Open your structured today plan, trackers, labs and milestones.</Muted></GlassSurface></Pressable>;
 }
 
 const TONE_BY_PROGRAM: Record<string, string> = {
@@ -413,7 +413,7 @@ function ConditionDashboardBody({ navigation, programKey }: { navigation: any; p
   const tone = TONE_BY_PROGRAM[programKey] || colors.primary;
   const Hero = HERO_COMPONENT[programKey] || WellnessDashboardHero;
   const adherencePct = data.adherence?.adherencePct ?? null;
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
+  return <Screen background={[`${tone}40`, colors.bg, colors.bgEdge]}><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}>
     <Back navigation={navigation} title={PROGRAM_TITLES[programKey] || "Everyday Wellness"} />
     <Hero {...heroPropsFrom(data, navigation, programKey)} hideCta />
     <HealthScoreSection tone={tone} analysis={data.health?.analysis} assessmentScores={assessmentScoresFor(data.assessments, programKey)} model={data.model} />

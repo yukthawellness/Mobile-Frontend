@@ -1,10 +1,11 @@
 import React from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from "react-native";
 import { Text } from "../../components/Typography";
 import {
   Activity, Bot, Droplets, FlaskConical, HeartPulse, Moon, Pill, Salad, Sparkles, TrendingUp
 } from "lucide-react-native";
-import { Card, Muted } from "../../components";
+import { BlurView } from "expo-blur";
+import { Muted } from "../../components";
 import { BarRow, Chip, MacroBar, RingGauge, ScoreLegend, Sparkline, StatTile } from "../../components/dataViz";
 import { colors } from "../../theme";
 import { contentFor } from "./dashboardContent";
@@ -17,6 +18,14 @@ function num(value: unknown, digits = 0) {
   return value == null || !Number.isFinite(Number(value)) ? "--" : Number(value).toFixed(digits);
 }
 
+/** Frosted-glass surface shared by the condition dashboard cards. */
+export function GlassSurface({ children, style }: { children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.glass, style]}>
+    <BlurView intensity={45} tint="light" style={StyleSheet.absoluteFill} />
+    <View style={styles.glassBody}>{children}</View>
+  </View>;
+}
+
 export function SectionCard({ icon: Icon, tone, title, hint, children }: {
   icon: React.ComponentType<{ color?: string; size?: number }>;
   tone: string;
@@ -24,14 +33,14 @@ export function SectionCard({ icon: Icon, tone, title, hint, children }: {
   hint?: string;
   children: React.ReactNode;
 }) {
-  return <Card contentStyle={{ gap: 10 }}>
+  return <GlassSurface>
     <View style={styles.head}>
       <View style={[styles.headIcon, { backgroundColor: `${tone}1F` }]}><Icon color={tone} size={18} /></View>
       <Text style={styles.headTitle}>{title}</Text>
     </View>
     {children}
     {hint ? <Text style={styles.hint}>{hint}</Text> : null}
-  </Card>;
+  </GlassSurface>;
 }
 
 /** Model output (AnalysisResult) → normalised shape the sections can consume. */
@@ -305,6 +314,12 @@ export function InflammationSection({ tone, reports, symptoms }: { tone: string;
 }
 
 const styles = StyleSheet.create({
+  glass: {
+    borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: "rgba(255,255,255,0.75)",
+    backgroundColor: "rgba(255,255,255,0.42)", shadowColor: "#0B2E2A", shadowOpacity: 0.08, shadowRadius: 14,
+    shadowOffset: { width: 0, height: 6 }, elevation: 2
+  },
+  glassBody: { padding: 16, gap: 10 },
   head: { flexDirection: "row", alignItems: "center", gap: 10 },
   headIcon: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
   headTitle: { color: colors.text, fontSize: 16, fontWeight: "800", flex: 1 },
