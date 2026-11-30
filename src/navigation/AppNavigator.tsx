@@ -6,6 +6,8 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { ClipboardList, HeartPulse, Home, ListChecks, ShoppingBag, User } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAuth } from "../auth";
+import { accountStatus } from "../consent";
+import { ConsentUpdateScreen } from "../screens/ConsentUpdateScreen";
 import { FloatingCoach } from "../components/FloatingCoach";
 import { ConnectionErrorScreen } from "../components/StatusViews";
 import { colors, fonts, typography } from "../theme";
@@ -134,7 +136,7 @@ function RootStack() {
   if (loading) return <View style={{ flex: 1, backgroundColor: colors.bgDeep, alignItems: "center", justifyContent: "center" }}><ActivityIndicator color={colors.rose} /></View>;
   if (startupError) return <ConnectionErrorScreen message={startupError} onRetry={() => { void retrySession(); }} onSignOut={() => { void logout(); }} />;
   return <Stack.Navigator screenOptions={{ headerShown: false, animation: "fade" }}>
-    {user ? (user.profile?.onboarding?.completed ? <Stack.Screen name="App" component={AppStack} /> : <Stack.Screen name="Onboarding" getComponent={featureScreens.onboarding} />) : <><Stack.Screen name="Login" getComponent={authScreens.login} /><Stack.Screen name="Otp" getComponent={authScreens.otp} /><Stack.Screen name="Register" getComponent={authScreens.register} /><Stack.Screen name="ForgotPassword" getComponent={authScreens.forgot} /></>}
+    {user ? (!user.profile?.onboarding?.completed ? <Stack.Screen name="Onboarding" getComponent={featureScreens.onboarding} /> : accountStatus(user) === "ok" ? <Stack.Screen name="App" component={AppStack} /> : <Stack.Screen name="ConsentUpdate" component={ConsentUpdateScreen} />) :<><Stack.Screen name="Login" getComponent={authScreens.login} /><Stack.Screen name="Otp" getComponent={authScreens.otp} /><Stack.Screen name="Register" getComponent={authScreens.register} /><Stack.Screen name="ForgotPassword" getComponent={authScreens.forgot} /></>}
   </Stack.Navigator>;
 }
 

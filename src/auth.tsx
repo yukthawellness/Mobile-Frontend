@@ -2,7 +2,12 @@ import React, { createContext, PropsWithChildren, useCallback, useContext, useEf
 import { secureStorage } from "./secureStorage";
 import { api, signOut, clearTokens, saveTokens, isAuthenticationError, onSessionInvalidated } from "./api";
 
-export type User = { id: string; email: string; profile?: { name?: string; gender?: string; heightCm?: number; weightKg?: number; goals?: string[]; conditions?: string[]; onboarding?: { completed?: boolean; activity?: string; sleepHours?: number; diet?: string } } };
+export type User = {
+  id: string;
+  email: string;
+  profile?: { name?: string; dateOfBirth?: string; gender?: string; heightCm?: number; weightKg?: number; goals?: string[]; conditions?: string[]; onboarding?: { completed?: boolean; activity?: string; sleepHours?: number; diet?: string } };
+  consents?: { documentKey: string; version?: string; acceptedAt?: string; grantedBy?: string }[];
+};
 type AuthValue = { user: User | null; loading: boolean; startupError: string | null; retrySession: () => Promise<void>; login: (email: string, password: string) => Promise<void>; guestLogin: () => Promise<void>; verifyOtp: (email: string, code: string) => Promise<void>; resetPassword: (email: string, code: string, password: string) => Promise<void>; reload: () => Promise<void>; logout: () => Promise<void> };
 const AuthContext = createContext<AuthValue>({} as AuthValue);
 export function AuthProvider({ children }: PropsWithChildren) {

@@ -8,9 +8,10 @@ import { Badge, Button, Card, EmptyState, Field, GlassCard, Header, Muted, Scree
 import { RingGauge } from "../components/dataViz";
 import { colors, spacing } from "../theme";
 import { openPublicPolicy, PUBLIC_POLICIES } from "../legal";
+import { acceptConsent, ageFromDateOfBirth, MINIMUM_AGE } from "../consent";
 
 const initialProfile = {
-  name: "", age: "", gender: "", height: "", weight: "",
+  name: "", dateOfBirth: "", age: "", gender: "", height: "", weight: "",
   goals: [] as string[], activity: "", sleep: "", conditions: [] as string[],
   onMedication: null as null | boolean, medications: [] as string[],
   water: "", stress: "", diet: "", cycleRegularity: "",
@@ -44,7 +45,9 @@ export function OnboardingScreen() {
   const [form, setForm] = useState({ ...initialProfile, name: user?.profile?.name || "" });
   const [accepted, setAccepted] = useState(false);
   const [aiAccepted, setAiAccepted] = useState(false);
+  const [healthAccepted, setHealthAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
+  const dobAge = ageFromDateOfBirth(form.dateOfBirth);
   const [analysisStep, setAnalysisStep] = useState(0);
   const total = stepMeta.length;
 
@@ -59,13 +62,14 @@ export function OnboardingScreen() {
       setBusy(true);
       await api.patch("/users/me", {
         name: form.name,
+        dateOfBirth: form.dateOfBirth,
         gender: form.gender.toLowerCase() === "female" ? "female" : form.gender.toLowerCase() === "male" ? "male" : "other",
         heightCm: Number(form.height),
         weightKg: Number(form.weight),
         goals: form.goals,
         onboarding: {
           completed: true,
-          age: Number(form.age),
+          age: dobAge,
           activity: form.activity,
           sleepHours: Number(form.sleep.replace(/[^\d.]/g, "")) || undefined,
           conditions: form.conditions,
@@ -86,9 +90,9 @@ export function OnboardingScreen() {
         }
       });
       await api.patch("/users/me/conditions", { conditions: form.conditions });
-      await api.post("/auth/consent", { documentKey: "privacy_policy", version: "2026-07-10" });
-      await api.post("/auth/consent", { documentKey: "health_data_terms", version: "2026-07-10" });
-      if (aiAccepted) await api.post("/auth/consent", { documentKey: "ai_health_personalization", version: "2026-07-10" });
+      await acceptConsent("privacy_policy");
+      await acceptConsent("health_data_terms");
+      if (aiAccepted) await acceptConsent("ai_health_personalization");
       await reload();
     } catch (e) {
       Alert.alert("Could not save profile", (e as Error).message);
@@ -103,9 +107,9 @@ export function OnboardingScreen() {
   };
   const back = () => setStep(s => Math.max(0, s - 1));
   const valid = useMemo(() => {
-    if (step === 0) return accepted;
+    if (step === 0) return accepted && healthAccepted;
     if (step === 2) return form.name.trim().length > 1;
-    if (step === 3) return Number(form.age) >= 13;
+    if (step === 3) return dobAge !== undefined && dobAge >= MINIMUM_AGE;
     if (step === 4) return !!form.gender;
     if (step === 5) return Number(form.height) > 80;
     if (step === 6) return Number(form.weight) > 20;
@@ -119,25 +123,28 @@ export function OnboardingScreen() {
     if (step === 14) return !!form.diet;
     if (step === 15) return form.gender !== "Female" || !!form.cycleRegularity;
     return true;
-  }, [accepted, form, step]);
+  }, [accepted, healthAccepted, dobAge, form, step]);
 
   return <Screen><SafeAreaView style={{ flex: 1 }}><View style={s.wrap}>
     <View>
       <View style={s.progressRow}>{stepMeta.map((_, i) => <View key={i} style={[s.dot, i <= step && s.dotActive]} />)}</View>
       <Muted>STEP {step + 1} OF {total}</Muted>
     </View>
-    <ScrollView contentContainerStyle={s.stepBody}>{renderStep(step, form, setForm, accepted, setAccepted, aiAccepted, setAiAccepted, analysisStep)}</ScrollView>
+    <ScrollView contentContainerStyle={s.stepBody}>{renderStep(step, form, setForm, accepted, setAccepted, aiAccepted, setAiAccepted, analysisStep, healthAccepted, setHealthAccepted)}</ScrollView>
     <View style={s.actions}>{step > 0 ? <Pressable onPress={back} style={s.back}><ChevronLeft color={colors.text} size={18} /><Text style={s.white}>Back</Text></Pressable> : null}<View style={{ flex: 1 }}><Button title={busy ? "Saving..." : step === total - 1 ? "View My Dashboard" : "Continue"} disabled={!valid || busy || (step === total - 1 && analysisStep < 6)} onPress={next} /></View></View>
   </View></SafeAreaView></Screen>;
 }
 
-function renderStep(step: number, form: typeof initialProfile, setForm: React.Dispatch<React.SetStateAction<typeof initialProfile>>, accepted: boolean, setAccepted: (v: boolean) => void, aiAccepted: boolean, setAiAccepted: (v: boolean) => void, analysisStep: number) {
+function renderStep(step: number, form: typeof initialProfile, setForm: React.Dispatch<React.SetStateAction<typeof initialProfile>>, accepted: boolean, setAccepted: (v: boolean) => void, aiAccepted: boolean, setAiAccepted: (v: boolean) => void, analysisStep: number, healthAccepted: boolean, setHealthAccepted: (v: boolean) => void) {
   const set = (patch: Partial<typeof form>) => setForm(f => ({ ...f, ...patch }));
   const toggleArray = (key: "goals" | "conditions" | "medications" | "allergies" | "dietHabits" | "cycleSymptoms", value: string) => setForm(f => ({ ...f, [key]: f[key].includes(value) ? f[key].filter(x => x !== value) : [...f[key], value] }));
-  if (step === 0) return <><Shield color={colors.green} size={44} /><Title>Your privacy, our promise.</Title><Muted>Health data stays encrypted and controlled by you. When enabled, minimized health context may be sent to the configured AI provider for personalized wellness guidance.</Muted>{["Direct identifiers excluded from AI requests", "Deterministic safety rules remain in control", "AI is not diagnosis or emergency monitoring", "Complete data control"].map(x => <Checklist key={x} label={x} />)}<View style={{ gap: 8 }}>{PUBLIC_POLICIES.map(policy => <Pressable key={policy.key} accessibilityRole="link" onPress={() => void openPublicPolicy(policy).catch(error => Alert.alert("Could not open policy", error.message))}><Text selectable style={{ color: colors.primary, fontWeight: "800" }}>Review {policy.title}</Text></Pressable>)}</View><Choice label="Required: I agree to the Privacy Policy and Terms of Use" selected={accepted} onPress={() => setAccepted(!accepted)} /><Choice label="Optional: AI health personalization" selected={aiAccepted} onPress={() => setAiAccepted(!aiAccepted)} /></>;
+  if (step === 0) return <><Shield color={colors.green} size={44} /><Title>Your privacy, our promise.</Title><Muted>Health data is stored encrypted, and you control it. When enabled, minimized health context may be sent to the configured AI provider for personalized wellness guidance.</Muted>{["Direct identifiers excluded from AI requests", "Deterministic safety rules remain in control", "AI is not diagnosis or emergency monitoring", "Complete data control"].map(x => <Checklist key={x} label={x} />)}<View style={{ gap: 8 }}>{PUBLIC_POLICIES.map(policy => <Pressable key={policy.key} accessibilityRole="link" onPress={() => void openPublicPolicy(policy).catch(error => Alert.alert("Could not open policy", error.message))}><Text selectable style={{ color: colors.primary, fontWeight: "800" }}>Review {policy.title}</Text></Pressable>)}</View><Choice label="Required: I agree to the Privacy Policy and Terms of Use" selected={accepted} onPress={() => setAccepted(!accepted)} /><Choice label="Required: I agree to Yuktha processing my health information to provide the app" selected={healthAccepted} onPress={() => setHealthAccepted(!healthAccepted)} /><Choice label="Optional: AI health personalization" selected={aiAccepted} onPress={() => setAiAccepted(!aiAccepted)} /></>;
   if (step === 1) return <><Sparkles color={colors.purple} size={44} /><Title>Let's build your personal health profile</Title><Muted>Answer a few quick questions so Yuktha can create a personalised health journey.</Muted><Card><Text style={s.cardTitle}>Includes</Text><Muted>Profile, lifestyle, symptoms, medication, water, stress, diet, women's health and AI analysis.</Muted></Card><View style={s.statsRow}><Text style={s.statChip}>⏱ 2-3 min</Text><Text style={s.statChip}>📊 0% done</Text><Text style={s.statChip}>🔒 Private</Text></View></>;
   if (step === 2) return <><Title>What should we call you?</Title><Field value={form.name} onChangeText={name => set({ name })} placeholder="Full name" />{form.name.trim().length > 1 ? <Card><Text style={s.cardTitle}>Nice to meet you, {form.name.trim().split(" ")[0]}.</Text></Card> : null}</>;
-  if (step === 3) return <><Title>How old are you?</Title><Stepper value={Number(form.age) || 18} min={13} max={90} onChange={value => set({ age: String(value) })} unit="years" /><OptionGrid items={["18", "24", "29", "35", "42", "50"]} selected={form.age} onPress={age => set({ age })} /></>;
+  if (step === 3) {
+    const age = ageFromDateOfBirth(form.dateOfBirth);
+    return <><Title>What is your date of birth?</Title><Muted>We use it to confirm you are 18 or over. Enter it as YYYY-MM-DD. You cannot change it in the app later.</Muted><Field value={form.dateOfBirth} onChangeText={dateOfBirth => set({ dateOfBirth: dateOfBirth.trim() })} placeholder="YYYY-MM-DD" keyboardType="numbers-and-punctuation" autoCapitalize="none" maxLength={10} accessibilityLabel="Date of birth" />{age !== undefined && age < MINIMUM_AGE ? <Muted>Yuktha is available to members aged 18 and over.</Muted> : null}</>;
+  }
   if (step === 4) return <><Title>Which best describes you?</Title><OptionGrid items={["Female", "Male", "Non-binary", "Prefer not to say"]} icons={{ Female: "♀️", Male: "♂️", "Non-binary": "⚧", "Prefer not to say": "🤍" }} selected={form.gender} onPress={gender => set({ gender })} /></>;
   if (step === 5) return <><Title>How tall are you?</Title><Stepper value={Number(form.height) || 163} min={120} max={210} onChange={value => set({ height: String(value) })} unit="cm" /><MetricPreview label="Height" value={`${form.height || "--"} cm`} /></>;
   if (step === 6) return <><Title>What is your current weight?</Title><Stepper value={Number(form.weight) || 79} min={30} max={180} step={0.5} onChange={value => set({ weight: String(value) })} unit="kg" formatValue={v => v.toFixed(1)} /><GlassCard contentStyle={{ alignItems: "center", gap: 6 }}><RingGauge value={Math.min(40, Math.max(0, Number(bmi(form.height, form.weight)) || 0))} max={40} centerLabel={bmi(form.height, form.weight)} caption={bmiLabel(form.height, form.weight)} /></GlassCard></>;

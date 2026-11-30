@@ -9,6 +9,7 @@ import { WebViewMessageEvent } from "react-native-webview";
 import { paymentOutcome } from "../../paymentState";
 import { disablePeriodicHealthSync } from "../../healthSync";
 import { api, sendChatbotMessage } from "../../api";
+import { acceptConsent } from "../../consent";
 import { useAuth } from "../../auth";
 import { Badge, Button, Card, EmptyState, Field, GlassCard, Header, Muted, RowButton, Screen } from "../../components";
 import { Chip } from "../../components/dataViz";
@@ -854,7 +855,7 @@ function DataControlsScreen({ navigation }: NavProps) {
   const saveAiConsent = async (enabled: boolean) => {
     setSavingConsent(true);
     try {
-      if (enabled) await api.post("/auth/consent", { documentKey: "ai_health_personalization", version: "2026-07-10" });
+      if (enabled) await acceptConsent("ai_health_personalization");
       else await api.delete("/auth/consent/ai_health_personalization");
       await reload();
     } catch (error) { Alert.alert("Could not update AI consent", (error as Error).message); }
@@ -866,6 +867,23 @@ function DataControlsScreen({ navigation }: NavProps) {
     [{ text: "Cancel", style: "cancel" }, { text: "I agree", onPress: () => { void saveAiConsent(true); } }]
   );
   const healthConsent = (user as any)?.consents?.find((consent: any) => consent.documentKey === "health_data_terms");
+  const changeHealthConsent = () => {
+    if (healthConsent) {
+      Alert.alert(
+        "Withdraw health data consent?",
+        "Yuktha will stop processing your health information and device syncing. Your account stays. You can agree again later.",
+        [{ text: "Cancel", style: "cancel" }, { text: "Withdraw", style: "destructive", onPress: async () => {
+          setSavingConsent(true);
+          try { await api.delete("/auth/consent/health_data_terms"); await reload(); }
+          catch (error) { Alert.alert("Could not withdraw consent", (error as Error).message); }
+          finally { setSavingConsent(false); }
+        } }]
+      );
+      return;
+    }
+    setSavingConsent(true);
+    acceptConsent("health_data_terms").then(() => reload()).catch(error => Alert.alert("Could not give consent", (error as Error).message)).finally(() => setSavingConsent(false));
+  };
   const exportData = async () => { try { const payload = await api.get("/users/me/export"); const uri = `${FileSystem.cacheDirectory}yuktha-data-export-${Date.now()}.json`; await FileSystem.writeAsStringAsync(uri, JSON.stringify(payload, null, 2)); setData(payload); if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: "application/json", dialogTitle: "Save Yuktha data export" }); else Alert.alert("Export prepared", uri); } catch (error) { Alert.alert("Export unavailable", (error as Error).message); } };
   const confirmDelete = () => Alert.alert("Delete account?", "This disables the account and removes active sign-in tokens.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: async () => { try { await api.delete("/users/me"); await logout(); } catch (error) { Alert.alert("Could not request deletion", (error as Error).message); } } }]);
   const confirmDeleteHealthData = () => Alert.alert(
@@ -881,7 +899,7 @@ function DataControlsScreen({ navigation }: NavProps) {
       finally { setDeletingHealthData(false); }
     } }]
   );
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Data & Security Controls" /><Card><Text style={s.cardTitle}>Authenticated and encrypted</Text><Muted>Health records are scoped to your account. Provider secrets remain on the backend.</Muted><Badge label={healthConsent ? "HEALTH DATA CONSENT ACTIVE" : "HEALTH DATA CONSENT NOT ACTIVE"} tone={healthConsent ? "green" : "amber"} />{healthConsent?.acceptedAt ? <Muted>Accepted {new Date(healthConsent.acceptedAt).toLocaleDateString()}</Muted> : null}</Card><Card><Text style={s.cardTitle}>AI personalization</Text><Muted>{aiConsent ? "Enabled. Turning this off stops future AI requests. Information already sent cannot be recalled." : "Disabled. Enable to use personalized AI guidance and chat."}</Muted><Button title={savingConsent ? "Saving..." : aiConsent ? "Withdraw AI Consent" : "Enable AI Personalization"} disabled={savingConsent} onPress={changeAiConsent} /></Card><Button title="Prepare My Data Export" onPress={exportData} />{data ? <Card><Text style={s.cardTitle}>Export prepared</Text><Muted>Your profile, consents, health snapshots, symptoms, meals, reminders, devices, reports, appointments, orders and subscriptions are included.</Muted></Card> : null}<Button title={deletingHealthData ? "Deleting Health Data..." : "Delete Imported Health Data"} disabled={deletingHealthData} onPress={confirmDeleteHealthData} /><Button title="Review Privacy & Terms" onPress={() => navigation.push("Utility", { type: "policies" })} /><Button title="Delete My Account" onPress={confirmDelete} /></ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Data & Security Controls" /><Card><Text style={s.cardTitle}>Authenticated and encrypted</Text><Muted>Health records are scoped to your account. Provider secrets remain on the backend.</Muted><Badge label={healthConsent ? "HEALTH DATA CONSENT ACTIVE" : "HEALTH DATA CONSENT NOT ACTIVE"} tone={healthConsent ? "green" : "amber"} />{healthConsent?.acceptedAt ? <Muted>Accepted {new Date(healthConsent.acceptedAt).toLocaleDateString()}</Muted> : null}</Card><Card><Text style={s.cardTitle}>AI personalization</Text><Muted>{aiConsent ? "Enabled. Turning this off stops future AI requests. Information already sent cannot be recalled." : "Disabled. Enable to use personalized AI guidance and chat."}</Muted><Button title={savingConsent ? "Saving..." : aiConsent ? "Withdraw AI Consent" : "Enable AI Personalization"} disabled={savingConsent} onPress={changeAiConsent} /></Card><Card><Text style={s.cardTitle}>Health data consent</Text><Muted>{healthConsent ? "You agreed to Yuktha processing your health information. Withdrawing stops processing and device syncing; your account stays." : "Not active. Health features and device syncing are paused until you agree again."}</Muted><Button title={savingConsent ? "Saving..." : healthConsent ? "Withdraw Health Data Consent" : "Agree to Health Data Processing"} disabled={savingConsent} onPress={changeHealthConsent} /></Card><Button title="Prepare My Data Export" onPress={exportData} />{data ? <Card><Text style={s.cardTitle}>Export prepared</Text><Muted>Your profile, consents, health snapshots, symptoms, meals, reminders, devices, reports, appointments, orders and subscriptions are included.</Muted></Card> : null}<Button title={deletingHealthData ? "Deleting Health Data..." : "Delete Imported Health Data"} disabled={deletingHealthData} onPress={confirmDeleteHealthData} /><Button title="Review Privacy & Terms" onPress={() => navigation.push("Utility", { type: "policies" })} /><Button title="Delete My Account" onPress={confirmDelete} /></ScrollView></SafeAreaView></Screen>;
 }
 
 function ReminderManageScreen({ navigation, route }: NavProps) {
