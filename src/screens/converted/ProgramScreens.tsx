@@ -7,6 +7,7 @@ import { Activity, Bot, Check, CheckCircle2, ChevronLeft, ChevronRight, Clipboar
 import { api } from "../../api";
 import { AssessmentQuestion, AssessmentValue, assessmentDefinitions, serializeAssessment, validateSection, visibleQuestions } from "../../assessmentQuestionnaires";
 import { useAuth } from "../../auth";
+import { secureStorage } from "../../secureStorage";
 import { Badge, Button, Card, EmptyState, Field, GlassCard, Header, Metric, Muted, RowButton, Screen, Title } from "../../components";
 import { fallbackPrograms } from "../../catalogueFallbacks";
 import { localAssessment } from "../../healthLogic";
@@ -85,7 +86,9 @@ export function AssessmentQuizScreen({ navigation, route }: NavProps) {
   const [reports, setReports] = useState<UploadedImage[]>([]);
   const [uploading, setUploading] = useState(false);
   const [savedAt, setSavedAt] = useState<Date | null>(null);
-  const draftKey = `assessment-draft:${definition.key}:${definition.version}`;
+  // SecureStore keys allow only letters, digits, dots, dashes and underscores.
+  const draftKey = `assessment-draft.${definition.key}.${definition.version}`;
+  const legacyDraftKey = `assessment-draft:${definition.key}:${definition.version}`;
   const accent = assessmentAccent[definition.key] || colors.primary;
   const questions = useMemo(() => definition.sections.flatMap((section, sectionIndex) =>
     visibleQuestions(section, answers).map(question => ({ question, section, sectionIndex }))
@@ -95,7 +98,12 @@ export function AssessmentQuizScreen({ navigation, route }: NavProps) {
   const remainingMinutes = Math.max(1, Math.ceil((questions.length - currentIndex) * 12 / 60));
 
   useEffect(() => {
-    AsyncStorage.getItem(draftKey).then(value => {
+    (async () => {
+      // Drafts used to sit in plaintext AsyncStorage. Read that copy once, then delete it.
+      const legacy = await AsyncStorage.getItem(legacyDraftKey).catch(() => null);
+      if (legacy) await AsyncStorage.removeItem(legacyDraftKey).catch(() => undefined);
+      return (await secureStorage.getItemAsync(draftKey).catch(() => null)) ?? legacy;
+    })().then(value => {
       if (value) {
         const draft = JSON.parse(value);
         setAnswers(draft.answers || {});
@@ -126,7 +134,7 @@ export function AssessmentQuizScreen({ navigation, route }: NavProps) {
   useEffect(() => {
     const timer = setTimeout(() => {
       const now = new Date();
-      AsyncStorage.setItem(draftKey, JSON.stringify({ phase, questionIndex: currentIndex, answers, reports, savedAt: now.toISOString() }))
+      secureStorage.setItemAsync(draftKey, JSON.stringify({ phase, questionIndex: currentIndex, answers, reports, savedAt: now.toISOString() }))
         .then(() => setSavedAt(now))
         .catch(() => undefined);
     }, 350);
@@ -195,7 +203,8 @@ export function AssessmentQuizScreen({ navigation, route }: NavProps) {
       }
     }
     const serialized = serializeAssessment(definition, answers);
-    await AsyncStorage.removeItem(draftKey).catch(() => undefined);
+    await secureStorage.deleteItemAsync(draftKey).catch(() => undefined);
+    await AsyncStorage.removeItem(legacyDraftKey).catch(() => undefined);
     navigation.push("AssessmentReport", { programKey: definition.key, answers: serialized, assessmentVersion: definition.version, reportPublicIds: reports.map(item => item.publicId) });
   };
 
