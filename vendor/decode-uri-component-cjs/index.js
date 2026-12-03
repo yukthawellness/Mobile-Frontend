@@ -28,26 +28,26 @@ function decode(input) {
   try {
     return decodeURIComponent(input);
   } catch {
-    let output = "";
+    const output = [];
     let position = 0;
 
     while (position < input.length) {
       if (input.codePointAt(position) !== 37) {
-        output += input.charAt(position);
+        output.push(input.charAt(position));
         position += 1;
         continue;
       }
 
       const firstByte = parsePercentByte(input, position);
       if (!firstByte) {
-        output += input.charAt(position);
+        output.push(input.charAt(position));
         position += 1;
         continue;
       }
 
       const sequenceLength = utf8SequenceLength(firstByte.byte);
       if (sequenceLength === 0) {
-        output += input.slice(position, position + 3);
+        output.push(input.slice(position, position + 3));
         position += 3;
         continue;
       }
@@ -66,7 +66,7 @@ function decode(input) {
       if (validSequence) {
         const encodedSequence = input.slice(position, end);
         try {
-          output += decodeURIComponent(encodedSequence);
+          output.push(decodeURIComponent(encodedSequence));
           position = end;
           continue;
         } catch {
@@ -74,36 +74,20 @@ function decode(input) {
         }
       }
 
-      output += input.slice(position, position + 3);
+      output.push(input.slice(position, position + 3));
       position += 3;
     }
 
-    return output;
+    return output.join("");
   }
 }
 
 function customDecodeURIComponent(input) {
-  const replaceMap = {
-    "%FE%FF": "\uFFFD\uFFFD",
-    "%FF%FE": "\uFFFD\uFFFD"
-  };
-
-  let match = multiMatcher.exec(input);
-  while (match) {
-    try {
-      replaceMap[match[0]] = decodeURIComponent(match[0]);
-    } catch {
-      const result = decode(match[0]);
-      if (result !== match[0]) replaceMap[match[0]] = result;
-    }
-    match = multiMatcher.exec(input);
-  }
-
-  replaceMap["%C2"] = "\uFFFD";
-  for (const key of Object.keys(replaceMap)) {
-    input = input.replace(new RegExp(key, "g"), replaceMap[key]);
-  }
-  return input;
+  return input.replace(multiMatcher, encodedSequence =>
+    decode(encodedSequence).replace(/%FE%FF|%FF%FE|%C2/g, sequence =>
+      sequence === "%C2" ? "\uFFFD" : "\uFFFD\uFFFD"
+    )
+  );
 }
 
 module.exports = function decodeUriComponent(encodedURI) {
