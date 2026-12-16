@@ -32,4 +32,4 @@ HealthKit, Health Connect, background execution, APNs/FCM delivery, camera and A
 
 ## Store-release boundary
 
-Local code, configuration, dependencies and both platform bundles are aligned. Public release remains blocked until production credentials, approved app artwork, legal URLs, store declarations, signed EAS builds and physical-device acceptance tests are complete. Follow `docs/ANDROID_IOS_STORE_RELEASE_GUIDE.md` from the repository root.
+Local code, configuration, dependencies and both platform bundles are aligned. Public release remains blocked until production credentials, approved app artwork, legal URLs, store declarations, signed EAS builds and physical-device acceptance tests are complete.
