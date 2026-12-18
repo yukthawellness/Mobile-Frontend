@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, FlatList, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
+import { Alert, AppState, FlatList, Image, KeyboardAvoidingView, Linking, Platform, Pressable, SafeAreaView, ScrollView, Share, StyleSheet, Switch, View } from "react-native";
 import { Text } from "../../components/Typography";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as FileSystem from "expo-file-system/legacy";
@@ -20,6 +20,7 @@ import { colors, radius, spacing } from "../../theme";
 import { uploadMealPhoto, UploadedImage } from "../../uploads";
 import { Back, NavProps, RazorpayCheckoutModal, readRazorpayMessage, styles as s, useRazorpayOrder } from "./screenShared";
 import { programTrackers } from "./programTrackers";
+import { PROVIDER_DESCRIPTIONS, providerBadge, readConnectReturn, syncErrorMessage } from "../../wearableConnect";
 
 const TEST_GUIDANCE: { condition: string; panel: string; why: string }[] = [
   { condition: "Diabetes / prediabetes", panel: "Diabetes Panel", why: "HbA1c, fasting & post-meal glucose, insulin and kidney markers." },
@@ -152,7 +153,7 @@ export function AIAssistantScreen({ navigation, route }: NavProps) {
 export function UtilityScreen({ navigation, route }: NavProps) {
   const type = String(route?.params?.type || "search");
   if (type === "camera") return <FoodAnalysisScreen navigation={navigation} />;
-  if (type === "devices") return <DevicesScreen navigation={navigation} />;
+  if (type === "devices") return <DevicesScreen navigation={navigation} route={route} />;
   if (type === "checkout") return <CheckoutScreen navigation={navigation} route={route} />;
   if (type === "video") return <VideoConsultScreen navigation={navigation} route={route} />;
   if (type === "symptoms") return <SymptomsScreen navigation={navigation} />;
@@ -414,10 +415,15 @@ function MealHistoryScreen({ navigation }: NavProps) {
   /></SafeAreaView></Screen>;
 }
 
-function DevicesScreen({ navigation }: NavProps) {
+const CLOUD_LABELS: Record<string, string> = { google_health: "Google Health", oura: "Oura Ring", fitbit: "Fitbit (legacy)" };
+
+function DevicesScreen({ navigation, route }: NavProps) {
   const [devices, setDevices] = useState<any[]>([]);
   const [providers, setProviders] = useState<any[]>([]);
   const [nativeStatus, setNativeStatus] = useState("Native wearable sync needs a development build.");
+  const [cloudStatus, setCloudStatus] = useState("");
+  const [busy, setBusy] = useState("");
+  const labelFor = (provider: string) => providers.find(row => row.provider === provider)?.label || CLOUD_LABELS[provider] || "";
   const refresh = async () => {
     const [deviceRows, providerRows] = await Promise.all([
       api.getFresh<any[]>("/devices").catch(() => []),
@@ -427,6 +433,30 @@ function DevicesScreen({ navigation }: NavProps) {
     setProviders(providerRows);
   };
   useEffect(() => { void refresh(); }, []);
+  // Coming back from the provider's sign-in page in the browser, without the return link (the
+  // member closed the tab, say), still shows the current state.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", state => { if (state === "active") void refresh(); });
+    return () => subscription.remove();
+  }, []);
+  const syncCloudProvider = async (provider: string) => {
+    setBusy(provider);
+    try {
+      await api.post(`/devices/providers/${provider}/sync`);
+      setCloudStatus(`${labelFor(provider) || "Wearable"} synced. Your latest data is in Yuktha.`);
+    } catch (error) { setCloudStatus(syncErrorMessage(error, labelFor(provider) || "This wearable")); }
+    finally { setBusy(""); await refresh(); }
+  };
+  // The backend's OAuth callback opens yuktha://devices?provider=…&status=…&reason=…
+  const returnStatus = route?.params?.status;
+  useEffect(() => {
+    const outcome = readConnectReturn(route?.params, labelFor);
+    if (!outcome) return;
+    navigation.setParams({ status: undefined, provider: undefined, reason: undefined });
+    setCloudStatus(outcome.message);
+    if (outcome.syncNow && outcome.provider) void syncCloudProvider(outcome.provider);
+    else void refresh();
+  }, [returnStatus, route?.params?.provider, route?.params?.reason]);
   const connectNative = async () => {
     try {
       const result = await connectNativeHealthSource();
@@ -437,24 +467,43 @@ function DevicesScreen({ navigation }: NavProps) {
     }
   };
   const connectCloudProvider = async (provider: string) => {
+    setBusy(provider);
     try {
       const result = await api.post<{ authorizationUrl: string }>(`/devices/providers/${provider}/authorize`);
       await Linking.openURL(result.authorizationUrl);
-      setNativeStatus("Complete authorization in the browser, return to Yuktha, then refresh connections.");
-    } catch (error) { setNativeStatus((error as Error).message); }
+      setCloudStatus(`Sign in to ${labelFor(provider) || "your wearable"} in the browser. You'll come straight back to Yuktha.`);
+    } catch (error) { setCloudStatus((error as Error).message); }
+    finally { setBusy(""); }
   };
   const disconnectCloudProvider = async (provider: string) => {
-    try { await api.delete(`/devices/providers/${provider}`); await refresh(); }
-    catch (error) { setNativeStatus((error as Error).message); }
+    setBusy(provider);
+    try { await api.delete(`/devices/providers/${provider}`); setCloudStatus(`${labelFor(provider) || "Wearable"} disconnected.`); }
+    catch (error) { setCloudStatus((error as Error).message); }
+    finally { setBusy(""); await refresh(); }
   };
-  const syncCloudProvider = async (provider: string) => {
-    try {
-      await api.post(`/devices/providers/${provider}/sync`);
-      setNativeStatus("Wearable metrics synchronized securely.");
-      await refresh();
-    } catch (error) { setNativeStatus((error as Error).message); }
+  const providerCard = (provider: any) => {
+    const badge = providerBadge(provider);
+    const working = busy === provider.provider;
+    const connection = provider.connection;
+    return <Card key={provider.provider}>
+      <Badge label={working ? "WORKING..." : badge.label} tone={badge.tone} />
+      <Text style={s.cardTitle}>{provider.label}</Text>
+      <Muted>{provider.retired ? provider.message || PROVIDER_DESCRIPTIONS.fitbit : PROVIDER_DESCRIPTIONS[provider.provider] || "Connect this account through secure sign-in."}</Muted>
+      {connection?.lastSyncedAt ? <Muted>Last synced {new Date(connection.lastSyncedAt).toLocaleString()}</Muted> : null}
+      {connection?.status === "error" ? <Muted>The last sync didn't work. Sync again, or reconnect if it keeps failing.</Muted> : null}
+      {!provider.retired && !provider.configured && !connection ? <Muted>This connection isn't switched on yet. Check back soon.</Muted> : null}
+      {provider.retired
+        ? <Button title={`Remove ${provider.label}`} disabled={working} onPress={() => void disconnectCloudProvider(provider.provider)} />
+        : connection
+          ? <>
+              <Button title={`Sync ${provider.label}`} disabled={working} onPress={() => void syncCloudProvider(provider.provider)} />
+              {connection.status === "error" && provider.configured ? <Button title={`Reconnect ${provider.label}`} disabled={working} onPress={() => void connectCloudProvider(provider.provider)} /> : null}
+              <Button title={`Disconnect ${provider.label}`} disabled={working} onPress={() => void disconnectCloudProvider(provider.provider)} />
+            </>
+          : provider.configured ? <Button title={`Connect ${provider.label}`} disabled={working} onPress={() => void connectCloudProvider(provider.provider)} /> : null}
+    </Card>;
   };
-  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Device Integrations" /><Muted>Connect health platforms rather than sharing wearable passwords with Yuktha.</Muted><Button title={Platform.OS === "android" ? "Connect Samsung Health / Health Connect" : "Connect Apple Health"} onPress={connectNative} /><Card><Text style={s.cardTitle}>{nativeStatus}</Text></Card><Text style={s.cardTitle}>Cloud wearable accounts</Text>{providers.map(provider => <Card key={provider.provider}><Badge label={provider.connection?.status?.toUpperCase() || (provider.configured ? "AVAILABLE" : "ADMIN SETUP REQUIRED")} tone={provider.connection?.status === "connected" ? "green" : "amber"} /><Text style={s.cardTitle}>{provider.label}</Text><Muted>{provider.provider === "google_health" ? "Fitbit and Pixel Watch data use the new Google Health API." : "Connect an Oura account through secure OAuth2."}</Muted>{provider.connection ? <><Button title={`Sync ${provider.label}`} onPress={() => void syncCloudProvider(provider.provider)} /><Button title={`Disconnect ${provider.label}`} onPress={() => void disconnectCloudProvider(provider.provider)} /></> : provider.configured ? <Button title={`Connect ${provider.label}`} onPress={() => void connectCloudProvider(provider.provider)} /> : null}</Card>)}<Button title="Refresh Connections" onPress={() => void refresh()} /><Button title="How to Pair a Wearable" onPress={() => navigation.navigate("DevicePairing")} />{devices.length ? devices.map(d => <Card key={d.deviceId}><Badge label={d.status?.toUpperCase() || "CONNECTED"} tone="green" /><Text style={s.cardTitle}>{d.name}</Text><Muted>Last synced {d.lastSyncedAt ? new Date(d.lastSyncedAt).toLocaleString() : "recently"}</Muted></Card>) : <Card><Text style={s.cardTitle}>No connected health source</Text><Muted>Pair your wearable through Apple Health, Samsung Health, or Health Connect, then connect that platform above.</Muted></Card>}</ScrollView></SafeAreaView></Screen>;
+  return <Screen><SafeAreaView style={{ flex: 1 }}><ScrollView contentContainerStyle={s.content}><Back navigation={navigation} title="Device Integrations" /><Muted>Connect health platforms rather than sharing wearable passwords with Yuktha.</Muted><Button title={Platform.OS === "android" ? "Connect Samsung Health / Health Connect" : "Connect Apple Health"} onPress={connectNative} /><Card><Text style={s.cardTitle}>{nativeStatus}</Text></Card><Text style={s.cardTitle}>Cloud wearable accounts</Text>{cloudStatus ? <Card><Text style={s.cardTitle}>{cloudStatus}</Text></Card> : null}{providers.map(providerCard)}<Button title="Refresh Connections" onPress={() => void refresh()} /><Button title="How to Pair a Wearable" onPress={() => navigation.navigate("DevicePairing")} />{devices.length ? devices.map(d => <Card key={d.deviceId}><Badge label={d.status?.toUpperCase() || "CONNECTED"} tone="green" /><Text style={s.cardTitle}>{d.name}</Text><Muted>Last synced {d.lastSyncedAt ? new Date(d.lastSyncedAt).toLocaleString() : "recently"}</Muted></Card>) : <Card><Text style={s.cardTitle}>No connected health source</Text><Muted>Pair your wearable through Apple Health, Samsung Health, or Health Connect, then connect that platform above.</Muted></Card>}</ScrollView></SafeAreaView></Screen>;
 }
 
 function VideoConsultScreen({ navigation, route }: NavProps) {
