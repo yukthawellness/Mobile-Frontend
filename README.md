@@ -1,6 +1,6 @@
 # Yuktha Wellness React Native App
 
-Production server, Firebase Hosting, TestFlight and App Store release instructions are in [docs/PRODUCTION_LAUNCH_RUNBOOK.md](https://github.com/yukthawellness/yuktha-mobile-app/blob/main/docs/PRODUCTION_LAUNCH_RUNBOOK.md) in the backend repository (private).
+Release instructions are in [docs/APP_RELEASE_RUNBOOK.md](docs/APP_RELEASE_RUNBOOK.md): the EAS production environment, Firebase Hosting, TestFlight and the App Store. Device and push testing is in [docs/PUSH_AND_DEVICE_TESTING.md](docs/PUSH_AND_DEVICE_TESTING.md). The API server and its deployment are in the private backend repository.
 
 This is the standalone Expo/React Native conversion of the Yuktha Wellness web application. Every screen uses native React Native components and navigation; it is not a WebView wrapper.
 
